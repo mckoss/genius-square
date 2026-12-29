@@ -288,7 +288,7 @@
     grid-template-rows: repeat(6, 1fr);
     padding: 6px 0;
   }
-  @media (max-width: 480px) {
+  @media (max-width: 520px) {
     .board-frame { padding: 5px 9px 10px 5px; border-radius: 13px; }
   }
   .board {
@@ -793,7 +793,7 @@
       <h1>
         The Genius Square Simulator
         <span class="badge">EXACT-COVER</span>
-        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.1.0</span>
+        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.1.1</span>
       </h1>
       <div class="header-sub">
         7 dice partition &middot; 6<sup>5</sup> &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
@@ -1023,7 +1023,7 @@
             </table>
           </div>
           <figure class="coverage-map">
-            <figcaption>Coverage map: the die that lands on each square</figcaption>
+            <figcaption>Coverage map: each square’s die</figcaption>
             <svg id="coverageMap" role="img"></svg>
           </figure>
         </div>
