@@ -217,6 +217,7 @@
     color: var(--text);
     background: var(--accent-dim);
   }
+  .switches { display: flex; flex-wrap: wrap; gap: 8px; }
   .mode-switch {
     display: inline-flex;
     background: var(--surface-2);
@@ -755,6 +756,8 @@
     margin-bottom: 6px;
   }
   .coverage-map svg { display: block; width: 100%; height: auto; }
+  .coverage-count { margin-top: 8px; font-size: 12px; line-height: 1.45; color: var(--text); }
+  .coverage-count span { display: block; color: var(--muted); }
 
   .toast {
     position: fixed;
@@ -800,10 +803,10 @@
       <h1>
         The Genius Square Simulator
         <span class="badge">EXACT-COVER</span>
-        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.2.1</span>
+        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.3.0</span>
       </h1>
       <div class="header-sub">
-        7 dice partition &middot; 6<sup>5</sup> &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
+        7 dice partition &middot; <span id="rollFormula"></span> unique configurations vs C(36,7) = 8,347,680 unrestricted placements
       </div>
     </div>
     <div class="header-actions">
@@ -832,9 +835,15 @@
             <input type="checkbox" id="chkCoords" checked /> Coords
           </label>
         </div>
-        <div class="mode-switch" role="group" aria-label="Interaction mode">
-          <button id="modePlay" class="active">Play Pieces</button>
-          <button id="modeBlockers">Edit Blockers</button>
+        <div class="switches">
+          <div class="mode-switch" role="group" aria-label="Dice set">
+            <button data-dice="original">Original dice</button>
+            <button data-dice="max">Max dice</button>
+          </div>
+          <div class="mode-switch" role="group" aria-label="Interaction mode">
+            <button id="modePlay" class="active">Play Pieces</button>
+            <button id="modeBlockers">Edit Blockers</button>
+          </div>
         </div>
       </div>
 
@@ -853,11 +862,11 @@
       <div class="combo-bar">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="muted" style="font-size:11px;">Combo Index:</span>
-          <span class="badge" id="comboBadge">#0 / 62,207</span>
+          <span class="badge" id="comboBadge">#0</span>
           <span class="mono muted" id="comboCoords" style="font-size:11px;"></span>
         </div>
         <div class="combo-jump">
-          <input type="number" id="jumpInput" min="0" max="62207" value="0" aria-label="Combo index" />
+          <input type="number" id="jumpInput" min="0" value="0" aria-label="Combo index" />
           <button class="sm" id="btnJump">Load #</button>
         </div>
       </div>
@@ -983,7 +992,7 @@
           <span class="badge" id="workerModeBadge">Web Worker</span>
         </div>
         <div class="verify-buttons">
-          <button class="primary" id="btnVerifyAll">Verify All 62,208 Rolls</button>
+          <button class="primary" id="btnVerifyAll">Verify All Rolls</button>
           <button id="btnVerify5k">Quick Verify 5,000</button>
           <button id="btnSampleRandom">Sample 1,000 Random C(36,7)</button>
           <button id="btnHistogram">Solution Histogram (200 Rolls)</button>
@@ -1020,7 +1029,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">Die Partition Table</span>
-          <span class="mono dim" style="font-size:10px;">180&deg;-symmetric 7-die partition</span>
+          <span class="mono dim" id="diceSetTag" style="font-size:10px;"></span>
         </div>
         <div class="partition-layout">
           <div class="partition-table">
@@ -1039,11 +1048,10 @@
           <figure class="coverage-map">
             <figcaption>Coverage map: each square’s die</figcaption>
             <svg id="coverageMap" role="img"></svg>
+            <div class="coverage-count" id="coverageCount"></div>
           </figure>
         </div>
-        <div class="dim" style="font-size:11px;line-height:1.4;">
-          Note: Because D6 is <strong>4W / 0B</strong> and D7 is <strong>0W / 2B</strong>, every valid dice roll guarantees at least 1 White and 1 Black blocker, making 7 same-color blockers mathematically impossible. This app uses a 180&deg;-symmetric 7-die partition producing the exact 62,208 count.
-        </div>
+        <div class="dim" id="diceSetNote" style="font-size:11px;line-height:1.4;"></div>
       </div>
     </div>
   </div>
@@ -1080,43 +1088,73 @@
   const idxToCoord = (i) => ROWS[Math.floor(i / 6)] + COLS[i % 6];
   const isWhite = (i) => ((Math.floor(i / 6) + (i % 6)) % 2) === 0;
 
-  const DICE_DEF = [
-    { id: 'D1', faces: ['A1','C1','D1','D2','E2','F3'], color: '#38bdf8' },
-    { id: 'D2', faces: ['A2','A3','B1','B2','B3','C2'], color: '#a78bfa' },
-    { id: 'D3', faces: ['B4','C3','C4','D3','D4','E3'], color: '#34d399' },
-    { id: 'D4', faces: ['D5','E4','E5','E6','F4','F5'], color: '#fb923c' },
-    { id: 'D5', faces: ['A4','B5','C5','C6','D6','F6'], color: '#f472b6' },
-    { id: 'D6', faces: ['A5','A5','B6','E1','F2','F2'], color: '#facc15' },
-    { id: 'D7', faces: ['A6','A6','A6','F1','F1','F1'], color: '#f87171' },
-  ];
+  const DIE_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fb923c', '#f472b6', '#facc15', '#f87171'];
 
-  // Build unique faces, face counts, and cell -> die map
+  // Both sets put every square of the board on exactly one die
+  const DICE_SETS = {
+    original: {
+      name: 'Original dice',
+      dice: [
+        ['A1','C1','D1','D2','E2','F3'],
+        ['A2','A3','B1','B2','B3','C2'],
+        ['B4','C3','C4','D3','D4','E3'],
+        ['D5','E4','E5','E6','F4','F5'],
+        ['A4','B5','C5','C6','D6','F6'],
+        ['A5','A5','B6','E1','F2','F2'],
+        ['A6','A6','A6','F1','F1','F1'],
+      ],
+      tag: '180\u00b0-symmetric 7-die partition',
+      note: `Note: Because D6 is <strong>4W / 0B</strong> and D7 is <strong>0W / 2B</strong>, every valid dice roll guarantees at least 1 White and 1 Black blocker, making 7 same-color blockers mathematically impossible. This app uses a 180&deg;-symmetric 7-die partition producing the exact 62,208 count.`,
+    },
+    max: {
+      name: 'Max dice',
+      // Six dice have five squares each and repeat one of them. The repeats are
+      // spread out, one to each row and each column.
+      dice: [
+        ['A3','B2','B4','C3','D2','D3'],
+        ['A1','A2','A2','A4','B1','B6'],
+        ['A5','C1','C1','C5','E2','E4'],
+        ['A6','B5','C6','D5','D5','F1'],
+        ['B3','B3','C2','C4','D1','F3'],
+        ['D4','E5','E6','E6','F5','F6'],
+        ['D6','E1','E3','F2','F4','F4'],
+      ],
+      tag: 'the most rolls 7 separate dice allow',
+      note: `Note: Seven dice that never share a square can make at most 6 &times; 5<sup>6</sup> = 93,750 different rolls, and this set reaches that limit. Because D7 is <strong>5W / 0B</strong> while D4 and D5 are <strong>0W / 5B</strong>, every roll has at least 1 White and 2 Black blockers, so 7 same-color blockers are impossible here too.`,
+    },
+  };
+
+  // The chosen set, with unique faces, face counts and the cell -> die map
   const CELL_TO_DIE = new Array(36).fill(-1);
-  const DICE = DICE_DEF.map((d, di) => {
-    const counts = {};
-    for (const f of d.faces) counts[f] = (counts[f] || 0) + 1;
-    const unique = Object.keys(counts);
-    const uniqueIdx = unique.map(coordToIdx);
-    uniqueIdx.forEach((ci) => { CELL_TO_DIE[ci] = di; });
-    const faceIdx = d.faces.map(coordToIdx);
-    let w = 0, b = 0;
-    for (const ci of uniqueIdx) { if (isWhite(ci)) w++; else b++; }
-    return {
-      id: d.id,
-      color: d.color,
-      faces: d.faces,
-      faceIdx,
-      unique,
-      uniqueIdx,
-      counts,
-      w,
-      b,
-    };
-  });
+  let diceSet, DICE, RADICES, TOTAL_COMBOS;
 
-  // Radices for combo index [6,6,6,6,6,4,2] -> 62,208
-  const RADICES = DICE.map((d) => d.unique.length); // [6,6,6,6,6,4,2]
-  const TOTAL_COMBOS = RADICES.reduce((a, b) => a * b, 1); // 62208
+  function chooseDiceSet(key) {
+    diceSet = key;
+    CELL_TO_DIE.fill(-1);
+    DICE = DICE_SETS[key].dice.map((faces, di) => {
+      const counts = {};
+      for (const f of faces) counts[f] = (counts[f] || 0) + 1;
+      const unique = Object.keys(counts);
+      const uniqueIdx = unique.map(coordToIdx);
+      uniqueIdx.forEach((ci) => { CELL_TO_DIE[ci] = di; });
+      const w = uniqueIdx.filter(isWhite).length;
+      return {
+        id: `D${di + 1}`,
+        color: DIE_COLORS[di],
+        faces,
+        faceIdx: faces.map(coordToIdx),
+        unique,
+        uniqueIdx,
+        counts,
+        w,
+        b: uniqueIdx.length - w,
+      };
+    });
+    // Radices for the combo index: how many different squares each die has
+    RADICES = DICE.map((d) => d.unique.length);
+    TOTAL_COMBOS = RADICES.reduce((a, b) => a * b, 1);
+  }
+  chooseDiceSet('original');
 
   function comboIndexToIndices(idx) {
     const out = new Array(7);
@@ -1626,20 +1664,25 @@
   const elPieceLayer = addPieceLayer('');
   const elGhostLayer = addPieceLayer(' ghost');
 
-  // Populate Die Partition Table
-  const tbody = document.getElementById('dieTableBody');
-  DICE.forEach((d) => {
-    const tr = document.createElement('tr');
-    const faceStr = d.unique.map((f) => (d.counts[f] > 1 ? `${f}(&times;${d.counts[f]})` : f)).join(' ');
-    const weightStr = d.unique.length === 6 ? '1/6 ea' : (d.unique.length === 4 ? 'A5/F2:2/6' : '3/6 ea');
-    tr.innerHTML = `
-      <td><span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;color:${d.color}"><span style="width:7px;height:7px;border-radius:50%;background:${d.color}"></span>${d.id}</span></td>
-      <td style="color:#cbd5e1">${faceStr}</td>
-      <td>${d.w}W/${d.b}B</td>
-      <td style="color:#94a3b8">${weightStr}</td>
-    `;
-    tbody.appendChild(tr);
-  });
+  // Die Partition Table
+  function buildDieTable() {
+    const tbody = document.getElementById('dieTableBody');
+    tbody.innerHTML = '';
+    DICE.forEach((d) => {
+      const tr = document.createElement('tr');
+      const faceStr = d.unique.map((f) => (d.counts[f] > 1 ? `${f}(&times;${d.counts[f]})` : f)).join(' ');
+      const repeated = d.unique.filter((f) => d.counts[f] > 1);
+      const evenly = repeated.length === 0 || repeated.length === d.unique.length;
+      const weightStr = evenly ? `${d.counts[d.unique[0]]}/6 ea` : `${repeated.join('/')}:${d.counts[repeated[0]]}/6`;
+      tr.innerHTML = `
+        <td><span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;color:${d.color}"><span style="width:7px;height:7px;border-radius:50%;background:${d.color}"></span>${d.id}</span></td>
+        <td style="color:#cbd5e1">${faceStr}</td>
+        <td>${d.w}W/${d.b}B</td>
+        <td style="color:#94a3b8">${weightStr}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
 
   // Coverage map: which die owns each square, drawn from the same DICE data
   function buildCoverageMap() {
@@ -1669,7 +1712,53 @@
       <path d="${edges}M${L} ${L}h${6 * S}v${6 * S}h${-6 * S}z" fill="none" stroke="#0b1222" stroke-width="3" stroke-linecap="square"/>
     `;
   }
-  buildCoverageMap();
+
+  // Everything on the page that depends on which dice are in use
+  function showDiceSet() {
+    const set = DICE_SETS[diceSet];
+    const total = TOTAL_COMBOS.toLocaleString();
+    // 6 x 6 x 6 x 6 x 6 x 4 x 2 is written 6^5 x 4 x 2
+    const runs = [];
+    for (const r of RADICES) {
+      if (runs.length && runs[runs.length - 1][0] === r) runs[runs.length - 1][1]++;
+      else runs.push([r, 1]);
+    }
+    const formula = runs.map(([r, n]) => (n > 1 ? `${r}<sup>${n}</sup>` : r)).join(' &times; ');
+    document.getElementById('rollFormula').innerHTML = `${formula} = ${total}`;
+    document.getElementById('btnVerifyAll').textContent = `Verify All ${total} Rolls`;
+    elJumpInput.max = TOTAL_COMBOS - 1;
+    document.getElementById('diceSetTag').textContent = set.tag;
+    document.getElementById('diceSetNote').innerHTML = set.note;
+    document.querySelectorAll('[data-dice]').forEach((btn) => {
+      const on = btn.dataset.dice === diceSet;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on);
+    });
+
+    const faces = DICE.reduce((n, d) => n + d.faces.length, 0);
+    const squares = DICE.reduce((n, d) => n + d.unique.length, 0);
+    const most = Math.max(...DICE.flatMap((d) => Object.values(d.counts)));
+    document.getElementById('coverageCount').innerHTML =
+      `${faces} faces cover ${squares} squares, with ${faces - squares} repeats.`
+      + `<span>&times;2 means two faces of that die in all, so one is a repeat.${most > 2 ? ' &times;3 means three faces, so two are repeats.' : ''}</span>`;
+
+    buildDieTable();
+    buildCoverageMap();
+  }
+  showDiceSet();
+
+  function switchDiceSet(key) {
+    if (key === diceSet) return false;
+    stopVerify();
+    document.getElementById('verifyProgressWrap').style.display = 'none';
+    document.getElementById('verifyResult').style.display = 'none';
+    document.getElementById('randomBreakdownWrap').style.display = 'none';
+    document.getElementById('histogramWrap').style.display = 'none';
+    state.hoverDie = -1;
+    chooseDiceSet(key);
+    showDiceSet();
+    return true;
+  }
 
   // =========================================================================
   // 5. INTERACTION HANDLERS
@@ -2046,7 +2135,7 @@
   function renderDiagnostics() {
     const comboIdx = blockersToComboIndex(state.blockers);
     if (comboIdx >= 0) {
-      elComboBadge.textContent = `#${comboIdx.toLocaleString()} / 62,207`;
+      elComboBadge.textContent = `#${comboIdx.toLocaleString()} / ${(TOTAL_COMBOS - 1).toLocaleString()}`;
       elComboBadge.className = 'badge green';
       elJumpInput.value = comboIdx;
     } else {
@@ -2185,10 +2274,22 @@
     renderBoardOverlay();
   });
 
+  document.querySelectorAll('[data-dice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!switchDiceSet(btn.dataset.dice)) return;
+      rollDicePhysical();
+      showToast(`${DICE_SETS[diceSet].name}: ${TOTAL_COMBOS.toLocaleString()} different rolls`);
+    });
+  });
+
   // Presets
   document.querySelectorAll('[data-preset]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const p = btn.dataset.preset;
+      // The two "Roll" presets are rolls of the original dice
+      if (btn.textContent.startsWith('Roll:') && switchDiceSet('original')) {
+        showToast('Switched to the original dice for this roll');
+      }
       state.blockers.clear();
       if (p === 'isolatedA4') {
         ['D2', 'A3', 'B4', 'E5', 'B5', 'A5', 'F1'].forEach((c) => state.blockers.add(coordToIdx(c)));
@@ -2443,7 +2544,7 @@
     activeCancel = false;
     setVerifyButtonsDisabled(true);
     const labels = {
-      all: 'Verifying all 62,208 dice combinations...',
+      all: `Verifying all ${TOTAL_COMBOS.toLocaleString()} dice combinations...`,
       quick: 'Quick verifying 5,000 random dice rolls...',
       random: 'Sampling 1,000 random C(36,7) boards...',
       hist: 'Computing solution counts (200 rolls, cap 500)...',
