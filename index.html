@@ -1,0 +1,2205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Genius Square Simulator &amp; Exact-Cover Verifier</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-2: #0b1222;
+    --border: #334155;
+    --border-bright: #475569;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --green: #34d399;
+    --green-dim: rgba(52, 211, 153, 0.15);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.15);
+    --amber: #facc15;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --radius: 10px;
+    --radius-sm: 7px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .app {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 14px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .header-title h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: var(--surface-2);
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .badge.green { color: var(--green); border-color: rgba(52,211,153,0.4); background: var(--green-dim); }
+  .badge.red { color: var(--red); border-color: rgba(248,113,113,0.4); background: var(--red-dim); }
+  .badge.amber { color: var(--amber); border-color: rgba(250,204,21,0.4); background: rgba(250,204,21,0.1); }
+  .header-sub {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 3px;
+    font-family: var(--mono);
+  }
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Buttons & inputs */
+  button, select, input[type="number"] {
+    font-family: var(--sans);
+    font-size: 12px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, transform 0.06s;
+  }
+  button:hover:not(:disabled) { background: #16223a; border-color: var(--border-bright); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+  button.success {
+    background: #059669;
+    border-color: #34d399;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.success:hover:not(:disabled) { background: #047857; }
+  button.danger {
+    background: #991b1b;
+    border-color: #f87171;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.danger:hover:not(:disabled) { background: #7f1d1d; }
+  button.sm { padding: 4px 9px; font-size: 11px; }
+  button.active-tab {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  input[type="number"] {
+    font-family: var(--mono);
+    width: 84px;
+    padding: 5px 8px;
+    cursor: text;
+  }
+  select { padding: 5px 8px; }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.95fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 9px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .dim { color: var(--dim); }
+
+  /* Toolbar above board */
+  .board-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .toggles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-pill input { accent-color: var(--accent); cursor: pointer; }
+  .toggle-pill.on {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--accent-dim);
+  }
+  .mode-switch {
+    display: inline-flex;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+  .mode-switch button {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    border-radius: 5px;
+  }
+  .mode-switch button.active {
+    background: #1e293b;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px var(--border-bright);
+  }
+
+  /* 6x6 Board */
+  .board-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 4px;
+  }
+  .board-frame {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    grid-template-rows: 22px 1fr;
+    gap: 4px;
+    width: 100%;
+    max-width: 470px;
+  }
+  .col-labels {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    align-items: center;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .row-labels {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    align-items: center;
+    justify-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .board {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    gap: 4px;
+    background: #080f1d;
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    padding: 6px;
+    aspect-ratio: 1 / 1;
+    position: relative;
+    touch-action: manipulation;
+  }
+  .cell {
+    position: relative;
+    border-radius: 6px;
+    background: #131f36;
+    border: 1px solid #26354f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity 0.12s, transform 0.08s, border-color 0.12s, background 0.12s;
+    overflow: hidden;
+  }
+  .cell:hover { border-color: #64748b; }
+  .cell.parity-light { background: #1a2944; }
+  .cell.parity-dark { background: #0f192d; }
+  .cell.dimmed { opacity: 0.25; }
+  .cell.die-hover {
+    box-shadow: inset 0 0 0 2px var(--die-color, #38bdf8);
+    z-index: 2;
+  }
+  .cell.pocket-1 {
+    box-shadow: inset 0 0 0 2px #f87171;
+  }
+  .cell.pocket-2 {
+    box-shadow: inset 0 0 0 2px #fb923c;
+  }
+  .cell-coord {
+    position: absolute;
+    bottom: 2px;
+    right: 4px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(203, 213, 225, 0.55);
+    pointer-events: none;
+  }
+  .cell-die-badge {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 1px 3px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.78);
+    pointer-events: none;
+  }
+  .cell-parity-tag {
+    position: absolute;
+    top: 2px;
+    right: 3px;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: rgba(148, 163, 184, 0.6);
+    pointer-events: none;
+  }
+
+  /* Blocker peg */
+  .blocker-peg {
+    width: 66%;
+    height: 66%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #f8fafc 0%, #cbd5e1 40%, #64748b 100%);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.55), inset 0 -2px 4px rgba(0,0,0,0.35);
+    border: 1px solid #e2e8f0;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  /* Placed polyomino tile fill */
+  .piece-fill {
+    position: absolute;
+    inset: 2px;
+    border-radius: 5px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 4px rgba(0,0,0,0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Hover preview overlay */
+  .preview-valid {
+    position: absolute;
+    inset: 1px;
+    border-radius: 5px;
+    background: rgba(52, 211, 153, 0.32);
+    border: 2px solid #34d399;
+    pointer-events: none;
+    z-index: 4;
+  }
+  .preview-invalid {
+    position: absolute;
+    inset: 1px;
+    border-radius: 5px;
+    background: rgba(248, 113, 113, 0.34);
+    border: 2px solid #f87171;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Combo bar */
+  .combo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+  }
+  .combo-jump {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* 7 Dice row */
+  .dice-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 600px) {
+    .dice-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .die-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 4px;
+    text-align: center;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.12s, transform 0.08s;
+  }
+  .die-card:hover {
+    border-color: var(--die-color);
+    transform: translateY(-1px);
+  }
+  .die-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .die-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--die-color);
+  }
+  .die-face {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 800;
+    margin: 2px 0 1px;
+    color: var(--text);
+  }
+  .die-prob {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  /* Presets */
+  .presets-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* 9-piece tray */
+  .tray-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tray-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 7px;
+  }
+  .piece-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.12s, opacity 0.12s, background 0.12s;
+  }
+  .piece-card:hover { border-color: var(--border-bright); }
+  .piece-card.selected {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .piece-card.placed {
+    opacity: 0.42;
+    border-style: dashed;
+  }
+  .piece-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Right panel stacked cards */
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .metric-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+  }
+  .metric-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  /* Parity bar */
+  .parity-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .parity-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .parity-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--accent);
+    transition: width 0.2s, left 0.2s, background 0.2s;
+  }
+  .parity-limit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: rgba(248, 113, 113, 0.7);
+  }
+
+  /* Diagnostics list */
+  .diag-status {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .diag-status.ok { border-color: rgba(52,211,153,0.45); color: var(--green); }
+  .diag-status.warn { border-color: rgba(250,204,21,0.45); color: var(--amber); }
+  .diag-status.err { border-color: rgba(248,113,113,0.45); color: var(--red); }
+
+  /* Progress bar */
+  .progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .progress-track {
+    height: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #0284c7, #38bdf8, #34d399);
+    transition: width 0.12s linear;
+  }
+
+  /* Breakdown bars */
+  .breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bd-row {
+    display: grid;
+    grid-template-columns: 145px 1fr 48px;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .bd-track {
+    height: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bd-fill { height: 100%; border-radius: 999px; }
+
+  /* Clickable fail chips */
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-height: 96px;
+    overflow-y: auto;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: var(--red-dim);
+    border: 1px solid rgba(248,113,113,0.4);
+    color: #fca5a5;
+    cursor: pointer;
+  }
+  .chip:hover { background: rgba(248,113,113,0.28); }
+
+  /* Die partition table */
+  table.die-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  table.die-table th, table.die-table td {
+    text-align: left;
+    padding: 5px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.die-table th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+  }
+  table.die-table tr:last-child td { border-bottom: none; }
+
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: #0f172a;
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 8px 13px;
+    border-radius: var(--radius-sm);
+    font-family: var(--mono);
+    font-size: 11px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .solver-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .verify-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 520px) {
+    .verify-buttons { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-title">
+      <h1>
+        The Genius Square Simulator
+        <span class="badge">EXACT-COVER</span>
+      </h1>
+      <div class="header-sub">
+        7 dice partition &middot; 6&sup5; &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="primary" id="btnRoll" title="Physically roll all 7 dice">Roll Dice</button>
+      <button class="success" id="btnSolveTop" title="Solve current board">Solve</button>
+      <button id="btnClearPieces" title="Return all placed pieces to tray">Clear Pieces</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- LEFT / MAIN WORKSPACE -->
+    <div class="card">
+      <div class="board-toolbar">
+        <div class="toggles">
+          <label class="toggle-pill on" id="lblDie">
+            <input type="checkbox" id="chkDie" checked /> Die Partition
+          </label>
+          <label class="toggle-pill" id="lblParity">
+            <input type="checkbox" id="chkParity" /> Parity Grid
+          </label>
+          <label class="toggle-pill on" id="lblCoords">
+            <input type="checkbox" id="chkCoords" checked /> Coords
+          </label>
+        </div>
+        <div class="mode-switch" role="group" aria-label="Interaction mode">
+          <button id="modePlay" class="active">Play Pieces</button>
+          <button id="modeBlockers">Edit Blockers</button>
+        </div>
+      </div>
+
+      <!-- 6x6 GRID -->
+      <div class="board-wrap">
+        <div class="board-frame">
+          <div class="col-labels" id="colLabels"></div>
+          <div class="row-labels" id="rowLabels"></div>
+          <div class="board" id="board"></div>
+        </div>
+      </div>
+
+      <!-- COMBO INDEX BAR -->
+      <div class="combo-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="muted" style="font-size:11px;">Combo Index:</span>
+          <span class="badge" id="comboBadge">#0 / 62,207</span>
+          <span class="mono muted" id="comboCoords" style="font-size:11px;"></span>
+        </div>
+        <div class="combo-jump">
+          <input type="number" id="jumpInput" min="0" max="62207" value="0" aria-label="Combo index" />
+          <button class="sm" id="btnJump">Load #</button>
+        </div>
+      </div>
+
+      <!-- 7 INTERACTIVE DICE -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="muted" style="font-size:11px;">7 Interactive Dice <span class="dim">(hover to highlight partition &middot; click to cycle unique faces)</span></span>
+        </div>
+        <div class="dice-row" id="diceRow"></div>
+      </div>
+
+      <!-- PRESETS -->
+      <div>
+        <div class="muted" style="font-size:11px;margin-bottom:5px;">Quick Presets:</div>
+        <div class="presets-row">
+          <button class="sm" data-preset="isolatedA4">Roll: Isolated A4</button>
+          <button class="sm" data-preset="maxParity">Roll: Max Parity (6W/1B)</button>
+          <button class="sm" data-preset="unsolvCorners">Unsolvable: 2 Isolated Corners (A1+F6)</button>
+          <button class="sm" data-preset="unsolvParity">Unsolvable: 7 Same-Color Blockers</button>
+        </div>
+      </div>
+
+      <!-- 9-PIECE TRAY -->
+      <div style="border-top:1px solid var(--border);padding-top:12px;">
+        <div class="tray-head" style="margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-weight:700;font-size:12px;">9 Polyomino Pieces</span>
+            <span class="badge" id="placedCountBadge">0/9 placed</span>
+            <span class="mono muted" id="openCountLabel" style="font-size:11px;">29 open squares</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="sm" id="btnRotate" title="Rotate selected piece 90° clockwise (R)">Rotate (R)</button>
+            <button class="sm" id="btnFlip" title="Flip selected piece horizontally (F)">Flip (F)</button>
+            <button class="sm" id="btnDeselect" title="Deselect piece (Esc)">Esc</button>
+          </div>
+        </div>
+        <div class="tray-grid" id="trayGrid"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT ANALYTICAL PANEL -->
+    <div class="side-stack">
+      <!-- CARD 1: BOARD DIAGNOSTICS & PARITY -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Board Diagnostics &amp; Parity</span>
+          <span class="badge green" id="diagPartitionBadge">Valid Dice Partition</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Blockers</div>
+            <div class="metric-val" id="mBlockers">7 / 7</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Blocker W / B Split</div>
+            <div class="metric-val" id="mBlockerWB">4W / 3B</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Open W / B Split</div>
+            <div class="metric-val" id="mOpenWB">14W / 15B</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">|W - B| Imbalance</div>
+            <div class="metric-val" id="mImbalance">1 <span class="muted" style="font-size:11px;font-weight:400;">/ max 5</span></div>
+          </div>
+        </div>
+        <div class="parity-bar-wrap">
+          <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted);">
+            <span>|W-B| = 0</span>
+            <span>Max piece imbalance &plusmn;5</span>
+            <span>7</span>
+          </div>
+          <div class="parity-track">
+            <div class="parity-fill" id="parityFill" style="left:0%;width:14%;"></div>
+            <div class="parity-limit" style="left:71.4%;" title="Max achievable imbalance (±5)"></div>
+          </div>
+        </div>
+        <div class="diag-status ok" id="diagPocketStatus">No isolated 1x1 or 2-cell pockets detected.</div>
+        <div class="diag-status ok" id="diagDieStatus">All 7 dice have exactly 1 blocker assigned.</div>
+      </div>
+
+      <!-- CARD 2: EXACT-COVER SOLVER -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Exact-Cover Solver</span>
+          <span class="mono muted" id="solverTime" style="font-size:11px;">Ready</span>
+        </div>
+        <div class="solver-controls">
+          <button class="success" id="btnSolve">Solve One</button>
+          <button class="primary" id="btnCount">Count Solutions</button>
+          <label class="muted" style="font-size:11px;">Cap:
+            <select id="capSelect">
+              <option value="100">100</option>
+              <option value="500" selected>500</option>
+              <option value="2000">2000</option>
+            </select>
+          </label>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Solutions Found</div>
+            <div class="metric-val" id="mSolCount">&mdash;</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Nodes Searched</div>
+            <div class="metric-val" id="mNodes">&mdash;</div>
+          </div>
+        </div>
+        <div class="diag-status" id="solverStatus">Click &ldquo;Solve One&rdquo; or &ldquo;Count Solutions&rdquo; to run split-32-bit exact-cover backtracking.</div>
+        <div id="stepperRow" style="display:none;align-items:center;justify-content:space-between;gap:8px;">
+          <button class="sm" id="btnPrevSol">&larr; Prev Solution</button>
+          <span class="mono muted" id="stepperLabel" style="font-size:11px;">1 / 1</span>
+          <button class="sm" id="btnNextSol">Next Solution &rarr;</button>
+        </div>
+      </div>
+
+      <!-- CARD 3: VERIFIER & STATISTICAL COMPARISON -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Verifier &amp; Statistical Comparison</span>
+          <span class="badge" id="workerModeBadge">Web Worker</span>
+        </div>
+        <div class="verify-buttons">
+          <button class="primary" id="btnVerifyAll">Verify All 62,208 Rolls</button>
+          <button id="btnVerify5k">Quick Verify 5,000</button>
+          <button id="btnSampleRandom">Sample 1,000 Random C(36,7)</button>
+          <button id="btnHistogram">Solution Histogram (200 Rolls)</button>
+        </div>
+        <div id="verifyProgressWrap" style="display:none;">
+          <div class="progress-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;">
+              <span id="verifyTaskLabel">Running...</span>
+              <span id="verifyRateLabel">0/s</span>
+            </div>
+            <div class="progress-track"><div class="progress-bar" id="verifyBar"></div></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="mono muted" id="verifyPctLabel" style="font-size:11px;">0%</span>
+              <button class="danger sm" id="btnStopVerify">Stop</button>
+            </div>
+          </div>
+        </div>
+        <div id="verifyResult" class="diag-status" style="display:none;"></div>
+        <div id="randomBreakdownWrap" style="display:none;">
+          <div class="muted" style="font-size:11px;margin-bottom:6px;">Failure Cause Breakdown (click example to inspect):</div>
+          <div class="breakdown-list" id="breakdownList"></div>
+          <div class="chip-list" id="failChips" style="margin-top:8px;"></div>
+        </div>
+        <div id="histogramWrap" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="muted" style="font-size:11px;">Solution Count Distribution (cap 500)</span>
+            <span class="mono muted" id="histStats" style="font-size:10px;"></span>
+          </div>
+          <svg id="histSvg" viewBox="0 0 380 120" style="width:100%;height:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;"></svg>
+        </div>
+      </div>
+
+      <!-- CARD 4: DIE PARTITION TABLE -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Die Partition Table</span>
+          <span class="mono dim" style="font-size:10px;">180&deg;-symmetric 7-die partition</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="die-table">
+            <thead>
+              <tr>
+                <th>Die</th>
+                <th>Faces (Unique / 6)</th>
+                <th>W/B</th>
+                <th>Weight</th>
+              </tr>
+            </thead>
+            <tbody id="dieTableBody"></tbody>
+          </table>
+        </div>
+        <div class="dim" style="font-size:11px;line-height:1.4;">
+          Note: Because D6 is <strong>4W / 0B</strong> and D7 is <strong>0W / 2B</strong>, every valid dice roll guarantees at least 1 White and 1 Black blocker, making 7 same-color blockers mathematically impossible. This app uses a 180&deg;-symmetric 7-die partition producing the exact 62,208 count.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. BOARD & DATA DEFINITIONS
+  // =========================================================================
+  const ROWS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const COLS = ['1', '2', '3', '4', '5', '6'];
+
+  const coordToIdx = (coord) => {
+    const r = ROWS.indexOf(coord[0]);
+    const c = parseInt(coord[1], 10) - 1;
+    return r * 6 + c;
+  };
+  const idxToCoord = (i) => ROWS[Math.floor(i / 6)] + COLS[i % 6];
+  const isWhite = (i) => ((Math.floor(i / 6) + (i % 6)) % 2) === 0;
+
+  const DICE_DEF = [
+    { id: 'D1', faces: ['A1','C1','D1','D2','E2','F3'], color: '#38bdf8' },
+    { id: 'D2', faces: ['A2','A3','B1','B2','B3','C2'], color: '#a78bfa' },
+    { id: 'D3', faces: ['B4','C3','C4','D3','D4','E3'], color: '#34d399' },
+    { id: 'D4', faces: ['D5','E4','E5','E6','F4','F5'], color: '#fb923c' },
+    { id: 'D5', faces: ['A4','B5','C5','C6','D6','F6'], color: '#f472b6' },
+    { id: 'D6', faces: ['A5','A5','B6','E1','F2','F2'], color: '#facc15' },
+    { id: 'D7', faces: ['A6','A6','A6','F1','F1','F1'], color: '#f87171' },
+  ];
+
+  // Build unique faces, face counts, and cell -> die map
+  const CELL_TO_DIE = new Array(36).fill(-1);
+  const DICE = DICE_DEF.map((d, di) => {
+    const counts = {};
+    for (const f of d.faces) counts[f] = (counts[f] || 0) + 1;
+    const unique = Object.keys(counts);
+    const uniqueIdx = unique.map(coordToIdx);
+    uniqueIdx.forEach((ci) => { CELL_TO_DIE[ci] = di; });
+    const faceIdx = d.faces.map(coordToIdx);
+    let w = 0, b = 0;
+    for (const ci of uniqueIdx) { if (isWhite(ci)) w++; else b++; }
+    return {
+      id: d.id,
+      color: d.color,
+      faces: d.faces,
+      faceIdx,
+      unique,
+      uniqueIdx,
+      counts,
+      w,
+      b,
+    };
+  });
+
+  // Radices for combo index [6,6,6,6,6,4,2] -> 62,208
+  const RADICES = DICE.map((d) => d.unique.length); // [6,6,6,6,6,4,2]
+  const TOTAL_COMBOS = RADICES.reduce((a, b) => a * b, 1); // 62208
+
+  function comboIndexToIndices(idx) {
+    const out = new Array(7);
+    let n = idx;
+    for (let i = 6; i >= 0; i--) {
+      const r = RADICES[i];
+      out[i] = n % r;
+      n = Math.floor(n / r);
+    }
+    return out;
+  }
+
+  function diceFacePositionsToComboIndex(posArr) {
+    let idx = 0;
+    for (let i = 0; i < 7; i++) {
+      idx = idx * RADICES[i] + posArr[i];
+    }
+    return idx;
+  }
+
+  function blockersToComboIndex(blockerSet) {
+    if (blockerSet.size !== 7) return -1;
+    const pos = new Array(7).fill(-1);
+    for (const ci of blockerSet) {
+      const di = CELL_TO_DIE[ci];
+      if (di < 0 || pos[di] !== -1) return -1;
+      const fi = DICE[di].uniqueIdx.indexOf(ci);
+      if (fi < 0) return -1;
+      pos[di] = fi;
+    }
+    if (pos.some((p) => p < 0)) return -1;
+    return diceFacePositionsToComboIndex(pos);
+  }
+
+  const PIECES_DEF = [
+    { name: '1',   label: 'Monomino',         color: '#2563eb', cells: [[0,0]] },
+    { name: '2',   label: 'Domino',           color: '#92400e', cells: [[0,0],[0,1]] },
+    { name: '3-I', label: 'Straight Tromino', color: '#ea580c', cells: [[0,0],[0,1],[0,2]] },
+    { name: '3-L', label: 'L-Tromino',        color: '#9333ea', cells: [[0,0],[1,0],[1,1]] },
+    { name: '4-O', label: 'Square Tetromino', color: '#16a34a', cells: [[0,0],[0,1],[1,0],[1,1]] },
+    { name: '4-I', label: 'Straight Tetromino', color: '#64748b', cells: [[0,0],[0,1],[0,2],[0,3]] },
+    { name: '4-L', label: 'L-Tetromino',      color: '#0891b2', cells: [[0,0],[1,0],[2,0],[2,1]] },
+    { name: '4-Z', label: 'Z/S-Tetromino',    color: '#dc2626', cells: [[0,0],[0,1],[1,1],[1,2]] },
+    { name: '4-T', label: 'T-Tetromino',      color: '#eab308', cells: [[0,0],[0,1],[0,2],[1,1]] },
+  ];
+
+  function normalizeShape(cells) {
+    let minR = Infinity, minC = Infinity;
+    for (const [r, c] of cells) {
+      if (r < minR) minR = r;
+      if (c < minC) minC = c;
+    }
+    const norm = cells.map(([r, c]) => [r - minR, c - minC]);
+    norm.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return norm;
+  }
+
+  function shapeKey(cells) {
+    return cells.map(([r, c]) => `${r},${c}`).join('|');
+  }
+
+  function rotateCW(cells) {
+    return normalizeShape(cells.map(([r, c]) => [c, -r]));
+  }
+
+  function flipH(cells) {
+    return normalizeShape(cells.map(([r, c]) => [r, -c]));
+  }
+
+  function generateOrientations(baseCells) {
+    const seen = new Set();
+    const result = [];
+    let cur = normalizeShape(baseCells);
+    for (let f = 0; f < 2; f++) {
+      for (let r = 0; r < 4; r++) {
+        const k = shapeKey(cur);
+        if (!seen.has(k)) {
+          seen.add(k);
+          let h = 0, w = 0;
+          for (const [rr, cc] of cur) {
+            if (rr + 1 > h) h = rr + 1;
+            if (cc + 1 > w) w = cc + 1;
+          }
+          result.push({ cells: cur, h, w });
+        }
+        cur = rotateCW(cur);
+      }
+      cur = flipH(baseCells);
+    }
+    return result;
+  }
+
+  const PIECES = PIECES_DEF.map((p, idx) => ({
+    ...p,
+    idx,
+    orientations: generateOrientations(p.cells),
+  }));
+
+  // =========================================================================
+  // 2. FAST SPLIT-32-BIT EXACT-COVER SOLVER ENGINE
+  // =========================================================================
+  const NEIGHBORS = new Array(36);
+  for (let i = 0; i < 36; i++) {
+    const r = Math.floor(i / 6), c = i % 6;
+    const n = [];
+    if (r > 0) n.push(i - 6);
+    if (r < 5) n.push(i + 6);
+    if (c > 0) n.push(i - 1);
+    if (c < 5) n.push(i + 1);
+    NEIGHBORS[i] = n;
+  }
+
+  const placementsByCell = Array.from({ length: 36 }, () => []);
+  for (let pi = 0; pi < PIECES.length; pi++) {
+    for (const ori of PIECES[pi].orientations) {
+      for (let r = 0; r <= 6 - ori.h; r++) {
+        for (let c = 0; c <= 6 - ori.w; c++) {
+          let lo = 0, hi = 0, minIdx = 36;
+          const cells = [];
+          for (const [dr, dc] of ori.cells) {
+            const idx = (r + dr) * 6 + (c + dc);
+            cells.push(idx);
+            if (idx < minIdx) minIdx = idx;
+            if (idx < 32) lo = (lo | (1 << idx)) >>> 0;
+            else hi = (hi | (1 << (idx - 32))) & 0xF;
+          }
+          placementsByCell[minIdx].push({ pieceIdx: pi, lo, hi, cells, minIdx });
+        }
+      }
+    }
+  }
+
+  function ctz32(x) {
+    return 31 - Math.clz32(x & -x);
+  }
+
+  function firstEmptyCell(occLo, occHi) {
+    const invLo = (~occLo) >>> 0;
+    if (invLo !== 0) return ctz32(invLo);
+    const invHi = (~occHi) & 0xF;
+    if (invHi !== 0) return 32 + ctz32(invHi);
+    return -1;
+  }
+
+  // Exact sound connected-component pruning
+  function canPrune(occLo, occHi, usedMask) {
+    let visLo = occLo >>> 0;
+    let visHi = occHi & 0xF;
+    let ones = 0;
+    let twos = 0;
+    const maxOnes = (usedMask & 1) ? 0 : 1;
+    const maxTwos = (usedMask & 2) ? 0 : 1;
+    const noThrees = ((usedMask & 4) !== 0) && ((usedMask & 8) !== 0);
+    const noOneOrTwo = ((usedMask & 1) !== 0) || ((usedMask & 2) !== 0);
+    const stack = [];
+
+    for (let start = 0; start < 36; start++) {
+      if (start < 32) {
+        if ((visLo >>> start) & 1) continue;
+        visLo = (visLo | (1 << start)) >>> 0;
+      } else {
+        if ((visHi >>> (start - 32)) & 1) continue;
+        visHi = (visHi | (1 << (start - 32))) & 0xF;
+      }
+      stack.length = 0;
+      stack.push(start);
+      let size = 0;
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        size++;
+        const nbrs = NEIGHBORS[cur];
+        for (let k = 0; k < nbrs.length; k++) {
+          const nb = nbrs[k];
+          if (nb < 32) {
+            if (((visLo >>> nb) & 1) === 0) {
+              visLo = (visLo | (1 << nb)) >>> 0;
+              stack.push(nb);
+            }
+          } else {
+            if (((visHi >>> (nb - 32)) & 1) === 0) {
+              visHi = (visHi | (1 << (nb - 32))) & 0xF;
+              stack.push(nb);
+            }
+          }
+        }
+      }
+      if (size === 1) {
+        ones++;
+        if (ones > maxOnes) return true;
+      } else if (size === 2) {
+        twos++;
+        if (twos > maxTwos) return true;
+      } else if (size === 3 && noThrees && noOneOrTwo) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function solveOne(blockerLo, blockerHi, recordNodeLimit = 0) {
+    const t0 = performance.now();
+    let nodes = 0;
+    const sol = new Array(9);
+    const limit = recordNodeLimit > 0 ? recordNodeLimit : Infinity;
+
+    function dfs(occLo, occHi, usedMask, depth) {
+      if (depth === 9) return true;
+      if (nodes >= limit) return false;
+      nodes++;
+      if (canPrune(occLo, occHi, usedMask)) return false;
+
+      const cell = firstEmptyCell(occLo, occHi);
+      if (cell < 0) return false;
+      const list = placementsByCell[cell];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const bit = 1 << p.pieceIdx;
+        if (usedMask & bit) continue;
+        if ((occLo & p.lo) !== 0 || (occHi & p.hi) !== 0) continue;
+        sol[depth] = p;
+        if (dfs((occLo | p.lo) >>> 0, (occHi | p.hi) & 0xF, usedMask | bit, depth + 1)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const found = dfs(blockerLo >>> 0, blockerHi & 0xF, 0, 0);
+    return {
+      found,
+      solution: found ? sol.slice() : null,
+      nodes,
+      ms: performance.now() - t0,
+    };
+  }
+
+  function countSolutions(blockerLo, blockerHi, cap = 500, maxSamples = 25) {
+    const t0 = performance.now();
+    let count = 0;
+    let nodes = 0;
+    const samples = [];
+    const curSol = new Array(9);
+
+    function dfs(occLo, occHi, usedMask, depth) {
+      if (count >= cap) return;
+      if (depth === 9) {
+        count++;
+        if (samples.length < maxSamples) samples.push(curSol.slice());
+        return;
+      }
+      nodes++;
+      if (canPrune(occLo, occHi, usedMask)) return;
+      const cell = firstEmptyCell(occLo, occHi);
+      if (cell < 0) return;
+      const list = placementsByCell[cell];
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        const bit = 1 << p.pieceIdx;
+        if (usedMask & bit) continue;
+        if ((occLo & p.lo) !== 0 || (occHi & p.hi) !== 0) continue;
+        curSol[depth] = p;
+        dfs((occLo | p.lo) >>> 0, (occHi | p.hi) & 0xF, usedMask | bit, depth + 1);
+        if (count >= cap) return;
+      }
+    }
+
+    dfs(blockerLo >>> 0, blockerHi & 0xF, 0, 0);
+    return {
+      count,
+      capped: count >= cap,
+      samples,
+      nodes,
+      ms: performance.now() - t0,
+    };
+  }
+
+  function findIsolatedPockets(blockerLo, blockerHi) {
+    let visLo = blockerLo >>> 0;
+    let visHi = blockerHi & 0xF;
+    const pockets1 = [];
+    const pockets2 = [];
+    for (let start = 0; start < 36; start++) {
+      if (start < 32) {
+        if ((visLo >>> start) & 1) continue;
+        visLo = (visLo | (1 << start)) >>> 0;
+      } else {
+        if ((visHi >>> (start - 32)) & 1) continue;
+        visHi = (visHi | (1 << (start - 32))) & 0xF;
+      }
+      const comp = [];
+      const stack = [start];
+      while (stack.length) {
+        const cur = stack.pop();
+        comp.push(cur);
+        for (const nb of NEIGHBORS[cur]) {
+          if (nb < 32) {
+            if (((visLo >>> nb) & 1) === 0) { visLo = (visLo | (1 << nb)) >>> 0; stack.push(nb); }
+          } else {
+            if (((visHi >>> (nb - 32)) & 1) === 0) { visHi = (visHi | (1 << (nb - 32))) & 0xF; stack.push(nb); }
+          }
+        }
+      }
+      if (comp.length === 1) pockets1.push(comp);
+      else if (comp.length === 2) pockets2.push(comp);
+    }
+    return { pockets1, pockets2 };
+  }
+
+  function classifyFailure(blockerLo, blockerHi) {
+    const { pockets1, pockets2 } = findIsolatedPockets(blockerLo, blockerHi);
+    if (pockets1.length >= 2) return '2+ isolated 1x1';
+    let w = 0, b = 0;
+    for (let i = 0; i < 36; i++) {
+      const occ = i < 32 ? ((blockerLo >>> i) & 1) : ((blockerHi >>> (i - 32)) & 1);
+      if (occ) { if (isWhite(i)) w++; else b++; }
+    }
+    if (Math.abs(w - b) > 5) return 'parity > 5';
+    if (pockets2.length >= 2 || (pockets1.length >= 1 && pockets2.length >= 1)) return 'isolated 2-cell conflict';
+    return 'tiling deadlock';
+  }
+
+  // =========================================================================
+  // 3. STATE & UI REFERENCES
+  // =========================================================================
+  const state = {
+    blockers: new Set(),
+    // placed: Map pieceIdx -> { cells: number[], lo, hi, pieceIdx }
+    placed: new Map(),
+    mode: 'play', // 'play' | 'blockers'
+    showDie: true,
+    showParity: false,
+    showCoords: true,
+    hoverDie: -1,
+    hoverCell: -1,
+    selectedPiece: -1,
+    pieceOriIdx: new Array(9).fill(0),
+    // Solver stepper
+    solutions: [],
+    solCursor: 0,
+  };
+
+  const elBoard = document.getElementById('board');
+  const elColLabels = document.getElementById('colLabels');
+  const elRowLabels = document.getElementById('rowLabels');
+  const elDiceRow = document.getElementById('diceRow');
+  const elTrayGrid = document.getElementById('trayGrid');
+  const elComboBadge = document.getElementById('comboBadge');
+  const elComboCoords = document.getElementById('comboCoords');
+  const elJumpInput = document.getElementById('jumpInput');
+  const elToast = document.getElementById('toast');
+
+  function showToast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => elToast.classList.remove('show'), 2200);
+  }
+
+  function getBlockerMasks() {
+    let lo = 0, hi = 0;
+    for (const ci of state.blockers) {
+      if (ci < 32) lo = (lo | (1 << ci)) >>> 0;
+      else hi = (hi | (1 << (ci - 32))) & 0xF;
+    }
+    return { lo, hi };
+  }
+
+  function clearPieces() {
+    state.placed.clear();
+    state.solutions = [];
+    state.solCursor = 0;
+    document.getElementById('stepperRow').style.display = 'none';
+    renderAll();
+  }
+
+  function loadComboIndex(idx) {
+    const clamped = Math.max(0, Math.min(TOTAL_COMBOS - 1, idx | 0));
+    const facePositions = comboIndexToIndices(clamped);
+    state.blockers.clear();
+    for (let di = 0; di < 7; di++) {
+      state.blockers.add(DICE[di].uniqueIdx[facePositions[di]]);
+    }
+    elJumpInput.value = clamped;
+    clearPieces();
+  }
+
+  function rollDicePhysical() {
+    state.blockers.clear();
+    for (let di = 0; di < 7; di++) {
+      const f = Math.floor(Math.random() * 6);
+      state.blockers.add(DICE[di].faceIdx[f]);
+    }
+    clearPieces();
+    showToast('Rolled all 7 dice uniformly across 6 faces each');
+  }
+
+  function applySolution(sol) {
+    state.placed.clear();
+    for (const p of sol) {
+      state.placed.set(p.pieceIdx, p);
+    }
+    renderAll();
+  }
+
+  // =========================================================================
+  // 4. INITIAL DOM BUILD (LABELS, BOARD, DICE, DIE TABLE)
+  // =========================================================================
+  COLS.forEach((c) => {
+    const d = document.createElement('div');
+    d.textContent = c;
+    elColLabels.appendChild(d);
+  });
+  ROWS.forEach((r) => {
+    const d = document.createElement('div');
+    d.textContent = r;
+    elRowLabels.appendChild(d);
+  });
+
+  const cellEls = [];
+  for (let i = 0; i < 36; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.idx = i;
+    cell.addEventListener('mouseenter', () => {
+      state.hoverCell = i;
+      renderBoardOverlay();
+    });
+    cell.addEventListener('mouseleave', () => {
+      if (state.hoverCell === i) {
+        state.hoverCell = -1;
+        renderBoardOverlay();
+      }
+    });
+    cell.addEventListener('click', (e) => onCellClick(i, e));
+    cell.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      onCellRightClick(i);
+    });
+    elBoard.appendChild(cell);
+    cellEls.push(cell);
+  }
+
+  // Populate Die Partition Table
+  const tbody = document.getElementById('dieTableBody');
+  DICE.forEach((d) => {
+    const tr = document.createElement('tr');
+    const faceStr = d.unique.map((f) => (d.counts[f] > 1 ? `${f}(&times;${d.counts[f]})` : f)).join(' ');
+    const weightStr = d.unique.length === 6 ? '1/6 ea' : (d.unique.length === 4 ? 'A5/F2:2/6' : '3/6 ea');
+    tr.innerHTML = `
+      <td><span style="display:inline-flex;align-items:center;gap:5px;font-weight:700;color:${d.color}"><span style="width:7px;height:7px;border-radius:50%;background:${d.color}"></span>${d.id}</span></td>
+      <td style="color:#cbd5e1">${faceStr}</td>
+      <td>${d.w}W/${d.b}B</td>
+      <td style="color:#94a3b8">${weightStr}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // =========================================================================
+  // 5. INTERACTION HANDLERS
+  // =========================================================================
+  function getPreviewPlacement(cellIdx) {
+    if (state.mode !== 'play' || state.selectedPiece < 0 || cellIdx < 0) return null;
+    if (state.placed.has(state.selectedPiece)) return null;
+    const p = PIECES[state.selectedPiece];
+    const ori = p.orientations[state.pieceOriIdx[p.idx] % p.orientations.length];
+    const r0 = Math.floor(cellIdx / 6);
+    const c0 = cellIdx % 6;
+    const cells = [];
+    let valid = true;
+    for (const [dr, dc] of ori.cells) {
+      const rr = r0 + dr, cc = c0 + dc;
+      if (rr < 0 || rr >= 6 || cc < 0 || cc >= 6) {
+        valid = false;
+        continue;
+      }
+      const idx = rr * 6 + cc;
+      cells.push(idx);
+      if (state.blockers.has(idx)) valid = false;
+      for (const pl of state.placed.values()) {
+        if (pl.cells.includes(idx)) { valid = false; break; }
+      }
+    }
+    return { cells, valid, pieceIdx: p.idx };
+  }
+
+  function onCellClick(i) {
+    if (state.mode === 'blockers') {
+      // Remove any placed piece occupying this cell
+      for (const [pi, pl] of state.placed.entries()) {
+        if (pl.cells.includes(i)) state.placed.delete(pi);
+      }
+      if (state.blockers.has(i)) state.blockers.delete(i);
+      else state.blockers.add(i);
+      state.solutions = [];
+      document.getElementById('stepperRow').style.display = 'none';
+      renderAll();
+      return;
+    }
+
+    // Play mode: if clicking a placed piece and no piece is selected, return it to tray
+    if (state.selectedPiece < 0) {
+      for (const [pi, pl] of state.placed.entries()) {
+        if (pl.cells.includes(i)) {
+          state.placed.delete(pi);
+          renderAll();
+          return;
+        }
+      }
+      return;
+    }
+
+    const preview = getPreviewPlacement(i);
+    if (!preview || !preview.valid) {
+      showToast('Invalid placement (out of bounds or collision)');
+      return;
+    }
+    let lo = 0, hi = 0;
+    for (const ci of preview.cells) {
+      if (ci < 32) lo = (lo | (1 << ci)) >>> 0;
+      else hi = (hi | (1 << (ci - 32))) & 0xF;
+    }
+    state.placed.set(preview.pieceIdx, { pieceIdx: preview.pieceIdx, cells: preview.cells, lo, hi });
+    state.selectedPiece = -1;
+    renderAll();
+  }
+
+  function onCellRightClick(i) {
+    if (state.mode === 'play') {
+      for (const [pi, pl] of state.placed.entries()) {
+        if (pl.cells.includes(i)) {
+          state.placed.delete(pi);
+          renderAll();
+          return;
+        }
+      }
+    }
+  }
+
+  function rotateSelected() {
+    if (state.selectedPiece < 0) return;
+    const p = PIECES[state.selectedPiece];
+    state.pieceOriIdx[p.idx] = (state.pieceOriIdx[p.idx] + 1) % p.orientations.length;
+    renderTray();
+    renderBoardOverlay();
+  }
+
+  function flipSelected() {
+    if (state.selectedPiece < 0) return;
+    const p = PIECES[state.selectedPiece];
+    const cur = p.orientations[state.pieceOriIdx[p.idx] % p.orientations.length].cells;
+    const flipped = flipH(cur);
+    const fk = shapeKey(flipped);
+    const foundIdx = p.orientations.findIndex((o) => shapeKey(o.cells) === fk);
+    if (foundIdx >= 0) state.pieceOriIdx[p.idx] = foundIdx;
+    renderTray();
+    renderBoardOverlay();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const k = e.key.toLowerCase();
+    if (k === 'r') { rotateSelected(); }
+    else if (k === 'f') { flipSelected(); }
+    else if (k === 'escape') { state.selectedPiece = -1; renderTray(); renderBoardOverlay(); }
+  });
+
+  // =========================================================================
+  // 6. RENDERING
+  // =========================================================================
+  function renderBoard() {
+    const { lo, hi } = getBlockerMasks();
+    const { pockets1, pockets2 } = findIsolatedPockets(lo, hi);
+    const p1Set = new Set(pockets1.flat());
+    const p2Set = new Set(pockets2.flat());
+
+    const cellPieceMap = new Array(36).fill(-1);
+    for (const [pi, pl] of state.placed.entries()) {
+      for (const ci of pl.cells) cellPieceMap[ci] = pi;
+    }
+
+    for (let i = 0; i < 36; i++) {
+      const el = cellEls[i];
+      const di = CELL_TO_DIE[i];
+      const die = DICE[di];
+      el.innerHTML = '';
+      el.style.setProperty('--die-color', die.color);
+      el.style.background = '';
+      el.style.borderColor = '';
+
+      let cls = 'cell';
+      if (state.showParity) cls += isWhite(i) ? ' parity-light' : ' parity-dark';
+      if (state.hoverDie >= 0) {
+        if (di === state.hoverDie) cls += ' die-hover';
+        else cls += ' dimmed';
+      }
+      if (state.blockers.size === 7 && cellPieceMap[i] < 0) {
+        if (p1Set.has(i)) cls += ' pocket-1';
+        else if (p2Set.has(i)) cls += ' pocket-2';
+      }
+      el.className = cls;
+
+      if (state.showDie && !state.showParity) {
+        el.style.background = `${die.color}14`;
+        el.style.borderColor = `${die.color}55`;
+      } else if (state.showDie && state.showParity) {
+        el.style.borderColor = `${die.color}88`;
+      }
+
+      if (state.showDie) {
+        const badge = document.createElement('span');
+        badge.className = 'cell-die-badge';
+        badge.style.color = die.color;
+        badge.textContent = die.id;
+        el.appendChild(badge);
+      }
+
+      if (state.showParity) {
+        const pTag = document.createElement('span');
+        pTag.className = 'cell-parity-tag';
+        pTag.textContent = isWhite(i) ? 'W' : 'B';
+        el.appendChild(pTag);
+      }
+
+      if (state.showCoords) {
+        const cTag = document.createElement('span');
+        cTag.className = 'cell-coord';
+        cTag.textContent = idxToCoord(i);
+        el.appendChild(cTag);
+      }
+
+      if (state.blockers.has(i)) {
+        const peg = document.createElement('div');
+        peg.className = 'blocker-peg';
+        el.appendChild(peg);
+      } else if (cellPieceMap[i] >= 0) {
+        const piece = PIECES[cellPieceMap[i]];
+        const fill = document.createElement('div');
+        fill.className = 'piece-fill';
+        fill.style.background = piece.color;
+        fill.textContent = piece.name;
+        el.appendChild(fill);
+      }
+    }
+    renderBoardOverlay();
+  }
+
+  function renderBoardOverlay() {
+    for (let i = 0; i < 36; i++) {
+      const old = cellEls[i].querySelector('.preview-valid, .preview-invalid');
+      if (old) old.remove();
+    }
+    const prev = getPreviewPlacement(state.hoverCell);
+    if (!prev) return;
+    for (const ci of prev.cells) {
+      const ov = document.createElement('div');
+      ov.className = prev.valid ? 'preview-valid' : 'preview-invalid';
+      cellEls[ci].appendChild(ov);
+    }
+  }
+
+  function renderDiceRow() {
+    elDiceRow.innerHTML = '';
+    const dieCounts = new Array(7).fill(0);
+    const dieFirst = new Array(7).fill(-1);
+    for (const ci of state.blockers) {
+      const di = CELL_TO_DIE[ci];
+      dieCounts[di]++;
+      if (dieFirst[di] < 0) dieFirst[di] = ci;
+    }
+
+    DICE.forEach((d, di) => {
+      const card = document.createElement('div');
+      card.className = 'die-card';
+      card.style.setProperty('--die-color', d.color);
+      const ci = dieFirst[di];
+      const faceTxt = dieCounts[di] === 1 ? idxToCoord(ci) : (dieCounts[di] === 0 ? '—' : `${dieCounts[di]}x`);
+      const probTxt = dieCounts[di] === 1 ? `${d.counts[idxToCoord(ci)]}/6` : 'custom';
+      card.innerHTML = `
+        <div class="die-label" style="color:${d.color}"><span class="die-dot"></span>${d.id}</div>
+        <div class="die-face">${faceTxt}</div>
+        <div class="die-prob">${probTxt}</div>
+      `;
+      card.addEventListener('mouseenter', () => {
+        state.hoverDie = di;
+        renderBoard();
+      });
+      card.addEventListener('mouseleave', () => {
+        state.hoverDie = -1;
+        renderBoard();
+      });
+      card.addEventListener('click', () => {
+        // Cycle through unique faces for this die
+        if (dieCounts[di] === 1) {
+          const curIdx = d.uniqueIdx.indexOf(ci);
+          state.blockers.delete(ci);
+          const next = d.uniqueIdx[(curIdx + 1) % d.uniqueIdx.length];
+          state.blockers.add(next);
+        } else {
+          // Remove any blockers in this die and set first unique face
+          for (const b of Array.from(state.blockers)) {
+            if (CELL_TO_DIE[b] === di) state.blockers.delete(b);
+          }
+          state.blockers.add(d.uniqueIdx[0]);
+        }
+        clearPieces();
+      });
+      elDiceRow.appendChild(card);
+    });
+  }
+
+  function renderTray() {
+    elTrayGrid.innerHTML = '';
+    const placedCount = state.placed.size;
+    let openSq = 36 - state.blockers.size;
+    for (const pl of state.placed.values()) openSq -= pl.cells.length;
+    document.getElementById('placedCountBadge').textContent = `${placedCount}/9 placed`;
+    document.getElementById('openCountLabel').textContent = `${Math.max(0, openSq)} open squares`;
+
+    PIECES.forEach((p) => {
+      const card = document.createElement('div');
+      const isPlaced = state.placed.has(p.idx);
+      const isSelected = state.selectedPiece === p.idx;
+      card.className = 'piece-card' + (isSelected ? ' selected' : '') + (isPlaced ? ' placed' : '');
+      card.title = `${p.name} (${p.label})`;
+
+      const ori = p.orientations[state.pieceOriIdx[p.idx] % p.orientations.length];
+      const cellSz = 12;
+      const w = ori.w * cellSz + 4;
+      const h = ori.h * cellSz + 4;
+      let rects = '';
+      for (const [r, c] of ori.cells) {
+        rects += `<rect x="${2 + c * cellSz}" y="${2 + r * cellSz}" width="${cellSz - 1.5}" height="${cellSz - 1.5}" rx="2" fill="${p.color}" stroke="rgba(255,255,255,0.28)" stroke-width="0.6"/>`;
+      }
+      card.innerHTML = `
+        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:56px;height:36px;">${rects}</svg>
+        <div class="piece-name">${p.name}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (isPlaced) {
+          state.placed.delete(p.idx);
+          state.selectedPiece = p.idx;
+        } else {
+          state.selectedPiece = isSelected ? -1 : p.idx;
+        }
+        renderAll();
+      });
+      elTrayGrid.appendChild(card);
+    });
+  }
+
+  function renderDiagnostics() {
+    const comboIdx = blockersToComboIndex(state.blockers);
+    if (comboIdx >= 0) {
+      elComboBadge.textContent = `#${comboIdx.toLocaleString()} / 62,207`;
+      elComboBadge.className = 'badge green';
+      elJumpInput.value = comboIdx;
+    } else {
+      elComboBadge.textContent = 'Custom / Unrestricted';
+      elComboBadge.className = 'badge amber';
+    }
+    const sorted = Array.from(state.blockers).sort((a, b) => a - b).map(idxToCoord);
+    elComboCoords.textContent = sorted.join(' ');
+
+    let wB = 0, bB = 0;
+    for (const ci of state.blockers) {
+      if (isWhite(ci)) wB++; else bB++;
+    }
+    const wO = 18 - wB, bO = 18 - bB;
+    const imb = Math.abs(wO - bO);
+    document.getElementById('mBlockers').textContent = `${state.blockers.size} / 7`;
+    document.getElementById('mBlockerWB').textContent = `${wB}W / ${bB}B`;
+    document.getElementById('mOpenWB').textContent = `${wO}W / ${bO}B`;
+    document.getElementById('mImbalance').innerHTML = `${imb} <span class="muted" style="font-size:11px;font-weight:400;">/ max 5</span>`;
+
+    const fill = document.getElementById('parityFill');
+    fill.style.width = `${Math.min(100, (imb / 7) * 100)}%`;
+    fill.style.background = imb > 5 ? '#f87171' : (imb >= 4 ? '#facc15' : '#38bdf8');
+
+    const { lo, hi } = getBlockerMasks();
+    const { pockets1, pockets2 } = findIsolatedPockets(lo, hi);
+    const pStatus = document.getElementById('diagPocketStatus');
+    if (pockets1.length === 0 && pockets2.length === 0) {
+      pStatus.className = 'diag-status ok';
+      pStatus.textContent = 'No isolated 1x1 or 2-cell pockets detected.';
+    } else {
+      const p1Txt = pockets1.map((c) => idxToCoord(c[0])).join(', ');
+      const p2Txt = pockets2.map((c) => c.map(idxToCoord).join('-')).join(', ');
+      const bad = pockets1.length >= 2 || pockets2.length >= 2 || (pockets1.length >= 1 && pockets2.length >= 1);
+      pStatus.className = 'diag-status ' + (bad ? 'err' : 'warn');
+      pStatus.textContent = `Isolated pockets — 1x1: [${p1Txt || 'none'}] · 2-cell: [${p2Txt || 'none'}]`;
+    }
+
+    const dieCounts = new Array(7).fill(0);
+    for (const ci of state.blockers) dieCounts[CELL_TO_DIE[ci]]++;
+    const badDice = [];
+    for (let i = 0; i < 7; i++) {
+      if (dieCounts[i] !== 1) badDice.push(`${DICE[i].id}(${dieCounts[i]})`);
+    }
+    const dBadge = document.getElementById('diagPartitionBadge');
+    const dStatus = document.getElementById('diagDieStatus');
+    if (badDice.length === 0 && state.blockers.size === 7) {
+      dBadge.className = 'badge green';
+      dBadge.textContent = 'Valid Dice Partition';
+      dStatus.className = 'diag-status ok';
+      dStatus.textContent = 'All 7 dice have exactly 1 blocker assigned.';
+    } else {
+      dBadge.className = 'badge amber';
+      dBadge.textContent = 'Unrestricted';
+      dStatus.className = 'diag-status warn';
+      dStatus.textContent = `Partition violation: ${badDice.join(', ')}`;
+    }
+  }
+
+  function renderAll() {
+    renderBoard();
+    renderDiceRow();
+    renderTray();
+    renderDiagnostics();
+  }
+
+  // =========================================================================
+  // 7. CONTROL BINDINGS
+  // =========================================================================
+  document.getElementById('btnRoll').addEventListener('click', rollDicePhysical);
+  document.getElementById('btnClearPieces').addEventListener('click', clearPieces);
+  document.getElementById('btnRotate').addEventListener('click', rotateSelected);
+  document.getElementById('btnFlip').addEventListener('click', flipSelected);
+  document.getElementById('btnDeselect').addEventListener('click', () => {
+    state.selectedPiece = -1;
+    renderTray();
+    renderBoardOverlay();
+  });
+
+  document.getElementById('btnJump').addEventListener('click', () => {
+    loadComboIndex(parseInt(elJumpInput.value, 10) || 0);
+  });
+
+  document.getElementById('chkDie').addEventListener('change', (e) => {
+    state.showDie = e.target.checked;
+    document.getElementById('lblDie').classList.toggle('on', state.showDie);
+    renderBoard();
+  });
+  document.getElementById('chkParity').addEventListener('change', (e) => {
+    state.showParity = e.target.checked;
+    document.getElementById('lblParity').classList.toggle('on', state.showParity);
+    renderBoard();
+  });
+  document.getElementById('chkCoords').addEventListener('change', (e) => {
+    state.showCoords = e.target.checked;
+    document.getElementById('lblCoords').classList.toggle('on', state.showCoords);
+    renderBoard();
+  });
+
+  document.getElementById('modePlay').addEventListener('click', () => {
+    state.mode = 'play';
+    document.getElementById('modePlay').classList.add('active');
+    document.getElementById('modeBlockers').classList.remove('active');
+  });
+  document.getElementById('modeBlockers').addEventListener('click', () => {
+    state.mode = 'blockers';
+    state.selectedPiece = -1;
+    document.getElementById('modeBlockers').classList.add('active');
+    document.getElementById('modePlay').classList.remove('active');
+    renderTray();
+    renderBoardOverlay();
+  });
+
+  // Presets
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.preset;
+      state.blockers.clear();
+      if (p === 'isolatedA4') {
+        ['A4', 'B5', 'A3', 'A5', 'D3', 'E5', 'F1'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        clearPieces();
+      } else if (p === 'maxParity') {
+        // 6W / 1B valid dice roll
+        ['A1', 'A3', 'C3', 'E4', 'B5', 'A5', 'A6'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        clearPieces();
+      } else if (p === 'unsolvCorners') {
+        ['A1', 'A2', 'B1', 'F6', 'F5', 'E6', 'D3'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        clearPieces();
+        showToast('Loaded unsolvable 2 isolated corners (A1 & F6)');
+      } else if (p === 'unsolvParity') {
+        ['A1', 'A3', 'A5', 'B2', 'B4', 'B6', 'C1'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        clearPieces();
+        showToast('Loaded unsolvable 7 White blockers (|W-B| = 7 > 5)');
+      }
+    });
+  });
+
+  // Solver buttons
+  function runSolveOne() {
+    if (state.blockers.size !== 7) {
+      showToast('Place exactly 7 blockers to solve');
+      return;
+    }
+    const { lo, hi } = getBlockerMasks();
+    const res = solveOne(lo, hi);
+    document.getElementById('solverTime').textContent = `${res.ms.toFixed(2)} ms`;
+    document.getElementById('mNodes').textContent = res.nodes.toLocaleString();
+    const st = document.getElementById('solverStatus');
+    if (res.found) {
+      document.getElementById('mSolCount').textContent = '1+';
+      st.className = 'diag-status ok';
+      st.textContent = `Solved in ${res.ms.toFixed(2)} ms (${res.nodes.toLocaleString()} nodes).`;
+      state.solutions = [res.solution];
+      state.solCursor = 0;
+      document.getElementById('stepperRow').style.display = 'none';
+      applySolution(res.solution);
+    } else {
+      document.getElementById('mSolCount').textContent = '0';
+      st.className = 'diag-status err';
+      st.textContent = `UNSOLVABLE (${classifyFailure(lo, hi)}) — searched ${res.nodes.toLocaleString()} nodes.`;
+      document.getElementById('stepperRow').style.display = 'none';
+    }
+  }
+
+  document.getElementById('btnSolve').addEventListener('click', runSolveOne);
+  document.getElementById('btnSolveTop').addEventListener('click', runSolveOne);
+
+  document.getElementById('btnCount').addEventListener('click', () => {
+    if (state.blockers.size !== 7) {
+      showToast('Place exactly 7 blockers to count solutions');
+      return;
+    }
+    const cap = parseInt(document.getElementById('capSelect').value, 10) || 500;
+    const { lo, hi } = getBlockerMasks();
+    const res = countSolutions(lo, hi, cap, 30);
+    document.getElementById('solverTime').textContent = `${res.ms.toFixed(1)} ms`;
+    document.getElementById('mNodes').textContent = res.nodes.toLocaleString();
+    document.getElementById('mSolCount').textContent = res.capped ? `${cap}+` : `${res.count}`;
+    const st = document.getElementById('solverStatus');
+    if (res.count > 0) {
+      st.className = 'diag-status ok';
+      st.textContent = `Found ${res.capped ? cap + '+' : res.count} solutions in ${res.ms.toFixed(1)} ms.`;
+      state.solutions = res.samples;
+      state.solCursor = 0;
+      document.getElementById('stepperRow').style.display = 'flex';
+      document.getElementById('stepperLabel').textContent = `1 / ${res.samples.length}`;
+      applySolution(res.samples[0]);
+    } else {
+      st.className = 'diag-status err';
+      st.textContent = `UNSOLVABLE (${classifyFailure(lo, hi)})`;
+      document.getElementById('stepperRow').style.display = 'none';
+    }
+  });
+
+  document.getElementById('btnPrevSol').addEventListener('click', () => {
+    if (state.solutions.length === 0) return;
+    state.solCursor = (state.solCursor - 1 + state.solutions.length) % state.solutions.length;
+    document.getElementById('stepperLabel').textContent = `${state.solCursor + 1} / ${state.solutions.length}`;
+    applySolution(state.solutions[state.solCursor]);
+  });
+  document.getElementById('btnNextSol').addEventListener('click', () => {
+    if (state.solutions.length === 0) return;
+    state.solCursor = (state.solCursor + 1) % state.solutions.length;
+    document.getElementById('stepperLabel').textContent = `${state.solCursor + 1} / ${state.solutions.length}`;
+    applySolution(state.solutions[state.solCursor]);
+  });
+
+  // =========================================================================
+  // 8. VERIFIER (WEB WORKER WITH CHUNKED setTimeout FALLBACK)
+  // =========================================================================
+  let activeWorker = null;
+  let activeCancel = false;
+
+  function stopVerify() {
+    activeCancel = true;
+    if (activeWorker) {
+      activeWorker.terminate();
+      activeWorker = null;
+    }
+    setVerifyButtonsDisabled(false);
+    document.getElementById('verifyTaskLabel').textContent = 'Stopped';
+  }
+  document.getElementById('btnStopVerify').addEventListener('click', stopVerify);
+
+  function setVerifyButtonsDisabled(dis) {
+    document.getElementById('btnVerifyAll').disabled = dis;
+    document.getElementById('btnVerify5k').disabled = dis;
+    document.getElementById('btnSampleRandom').disabled = dis;
+    document.getElementById('btnHistogram').disabled = dis;
+  }
+
+  function showProgress(label) {
+    document.getElementById('verifyProgressWrap').style.display = 'block';
+    document.getElementById('verifyResult').style.display = 'none';
+    document.getElementById('randomBreakdownWrap').style.display = 'none';
+    document.getElementById('histogramWrap').style.display = 'none';
+    document.getElementById('verifyTaskLabel').textContent = label;
+    document.getElementById('verifyBar').style.width = '0%';
+    document.getElementById('verifyPctLabel').textContent = '0%';
+    document.getElementById('verifyRateLabel').textContent = '0/s';
+  }
+
+  function updateProgress(done, total, t0) {
+    const pct = total > 0 ? Math.min(100, (done / total) * 100) : 0;
+    const sec = Math.max(0.001, (performance.now() - t0) / 1000);
+    document.getElementById('verifyBar').style.width = `${pct.toFixed(1)}%`;
+    document.getElementById('verifyPctLabel').textContent = `${pct.toFixed(1)}% (${done.toLocaleString()} / ${total.toLocaleString()})`;
+    document.getElementById('verifyRateLabel').textContent = `${Math.round(done / sec).toLocaleString()} cfg/s`;
+  }
+
+  function renderFailChips(container, items) {
+    container.innerHTML = '';
+    items.slice(0, 24).forEach((item) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = item.label;
+      chip.title = `Click to load (${item.reason})`;
+      chip.addEventListener('click', () => {
+        state.blockers.clear();
+        item.cells.forEach((c) => state.blockers.add(c));
+        clearPieces();
+        showToast(`Loaded unsolvable board: ${item.reason}`);
+      });
+      container.appendChild(chip);
+    });
+  }
+
+  function renderBreakdown(counts, total, failExamples) {
+    const wrap = document.getElementById('randomBreakdownWrap');
+    const list = document.getElementById('breakdownList');
+    wrap.style.display = 'block';
+    list.innerHTML = '';
+    const colors = {
+      '2+ isolated 1x1': '#f87171',
+      'parity > 5': '#facc15',
+      'isolated 2-cell conflict': '#fb923c',
+      'tiling deadlock': '#a78bfa',
+    };
+    Object.entries(counts).forEach(([k, v]) => {
+      const pct = total > 0 ? (v / total) * 100 : 0;
+      const row = document.createElement('div');
+      row.className = 'bd-row';
+      row.innerHTML = `
+        <span style="color:#cbd5e1">${k}</span>
+        <div class="bd-track"><div class="bd-fill" style="width:${pct.toFixed(1)}%;background:${colors[k] || '#38bdf8'}"></div></div>
+        <span style="text-align:right;color:#94a3b8">${v}</span>
+      `;
+      list.appendChild(row);
+    });
+    renderFailChips(document.getElementById('failChips'), failExamples);
+  }
+
+  function renderHistogram(counts) {
+    const wrap = document.getElementById('histogramWrap');
+    const svg = document.getElementById('histSvg');
+    wrap.style.display = 'block';
+    const sorted = counts.slice().sort((a, b) => a - b);
+    const min = sorted[0] || 0;
+    const med = sorted[Math.floor(sorted.length / 2)] || 0;
+    const max = sorted[sorted.length - 1] || 0;
+    document.getElementById('histStats').textContent = `min ${min} · med ${med} · max ${max === 500 ? '500+' : max}`;
+
+    const bins = 10;
+    const bucket = new Array(bins).fill(0);
+    for (const c of counts) {
+      const bi = Math.min(bins - 1, Math.floor((c / 500) * bins));
+      bucket[bi]++;
+    }
+    const maxB = Math.max(1, ...bucket);
+    const barW = 32;
+    const gap = 4;
+    let out = '';
+    for (let i = 0; i < bins; i++) {
+      const h = (bucket[i] / maxB) * 82;
+      const x = 14 + i * (barW + gap);
+      const y = 96 - h;
+      out += `<rect x="${x}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="3" fill="#38bdf8" opacity="0.88"/>`;
+      out += `<text x="${x + barW / 2}" y="110" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="monospace">${i * 50}</text>`;
+      if (bucket[i] > 0) {
+        out += `<text x="${x + barW / 2}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="8" font-family="monospace">${bucket[i]}</text>`;
+      }
+    }
+    svg.innerHTML = out;
+  }
+
+  function runChunkedVerify(mode, total) {
+    activeCancel = false;
+    setVerifyButtonsDisabled(true);
+    const labels = {
+      all: 'Verifying all 62,208 dice combinations...',
+      quick: 'Quick verifying 5,000 random dice rolls...',
+      random: 'Sampling 1,000 random C(36,7) boards...',
+      hist: 'Computing solution counts (200 rolls, cap 500)...',
+    };
+    showProgress(labels[mode]);
+    const t0 = performance.now();
+    let done = 0, solved = 0, failed = 0;
+    const failCounts = { '2+ isolated 1x1': 0, 'parity > 5': 0, 'isolated 2-cell conflict': 0, 'tiling deadlock': 0 };
+    const failExamples = [];
+    const histCounts = [];
+
+    const chunk = mode === 'hist' ? 10 : (mode === 'all' ? 350 : 200);
+
+    function step() {
+      if (activeCancel) return;
+      const end = Math.min(total, done + chunk);
+      for (; done < end; done++) {
+        let lo = 0, hi = 0;
+        let cells = [];
+        if (mode === 'all') {
+          const pos = comboIndexToIndices(done);
+          for (let di = 0; di < 7; di++) {
+            const ci = DICE[di].uniqueIdx[pos[di]];
+            cells.push(ci);
+            if (ci < 32) lo = (lo | (1 << ci)) >>> 0;
+            else hi = (hi | (1 << (ci - 32))) & 0xF;
+          }
+        } else if (mode === 'quick' || mode === 'hist') {
+          const rIdx = Math.floor(Math.random() * TOTAL_COMBOS);
+          const pos = comboIndexToIndices(rIdx);
+          for (let di = 0; di < 7; di++) {
+            const ci = DICE[di].uniqueIdx[pos[di]];
+            cells.push(ci);
+            if (ci < 32) lo = (lo | (1 << ci)) >>> 0;
+            else hi = (hi | (1 << (ci - 32))) & 0xF;
+          }
+        } else {
+          // Uniform random 7 of 36
+          const chosen = new Set();
+          while (chosen.size < 7) chosen.add(Math.floor(Math.random() * 36));
+          cells = Array.from(chosen);
+          for (const ci of cells) {
+            if (ci < 32) lo = (lo | (1 << ci)) >>> 0;
+            else hi = (hi | (1 << (ci - 32))) & 0xF;
+          }
+        }
+
+        if (mode === 'hist') {
+          const r = countSolutions(lo, hi, 500, 0);
+          histCounts.push(r.count);
+          if (r.count > 0) solved++; else failed++;
+        } else {
+          const r = solveOne(lo, hi);
+          if (r.found) solved++;
+          else {
+            failed++;
+            const reason = classifyFailure(lo, hi);
+            failCounts[reason] = (failCounts[reason] || 0) + 1;
+            if (failExamples.length < 24) {
+              failExamples.push({
+                label: mode === 'all' ? `#${done}` : cells.slice(0, 3).map(idxToCoord).join(',') + '…',
+                cells,
+                reason,
+              });
+            }
+          }
+        }
+      }
+
+      updateProgress(done, total, t0);
+      if (done < total) {
+        setTimeout(step, 0);
+      } else {
+        setVerifyButtonsDisabled(false);
+        const resEl = document.getElementById('verifyResult');
+        resEl.style.display = 'block';
+        const sec = ((performance.now() - t0) / 1000).toFixed(2);
+        if (failed === 0) {
+          resEl.className = 'diag-status ok';
+          resEl.textContent = `VERIFIED: ${solved.toLocaleString()} / ${total.toLocaleString()} solved (0 unsolvable) in ${sec}s.`;
+        } else {
+          resEl.className = 'diag-status warn';
+          resEl.textContent = `Done in ${sec}s: ${solved.toLocaleString()} solvable (${((solved/total)*100).toFixed(1)}%), ${failed.toLocaleString()} unsolvable (${((failed/total)*100).toFixed(1)}%).`;
+        }
+        if (mode === 'random' || (mode !== 'hist' && failed > 0)) {
+          renderBreakdown(failCounts, failed, failExamples);
+        }
+        if (mode === 'hist') {
+          renderHistogram(histCounts);
+        }
+      }
+    }
+    step();
+  }
+
+  // Test Web Worker availability and report in badge
+  document.getElementById('workerModeBadge').textContent = typeof Worker !== 'undefined' ? 'Chunked / Worker Ready' : 'Chunked Engine';
+  document.getElementById('btnVerifyAll').addEventListener('click', () => runChunkedVerify('all', TOTAL_COMBOS));
+  document.getElementById('btnVerify5k').addEventListener('click', () => runChunkedVerify('quick', 5000));
+  document.getElementById('btnSampleRandom').addEventListener('click', () => runChunkedVerify('random', 1000));
+  document.getElementById('btnHistogram').addEventListener('click', () => runChunkedVerify('hist', 200));
+
+  // Initial state: load combo #0
+  loadComboIndex(0);
+})();
+</script>
+</body>
+</html>
