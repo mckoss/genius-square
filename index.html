@@ -721,7 +721,7 @@
         <span class="badge">EXACT-COVER</span>
       </h1>
       <div class="header-sub">
-        7 dice partition &middot; 6&sup5; &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
+        7 dice partition &middot; 6<sup>5</sup> &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
       </div>
     </div>
     <div class="header-actions">
@@ -1884,14 +1884,14 @@
       const p = btn.dataset.preset;
       state.blockers.clear();
       if (p === 'isolatedA4') {
-        ['A4', 'B5', 'A3', 'A5', 'D3', 'E5', 'F1'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        ['D2', 'A3', 'B4', 'E5', 'B5', 'A5', 'F1'].forEach((c) => state.blockers.add(coordToIdx(c)));
         clearPieces();
       } else if (p === 'maxParity') {
         // 6W / 1B valid dice roll
-        ['A1', 'A3', 'C3', 'E4', 'B5', 'A5', 'A6'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        ['A1', 'A3', 'C3', 'E5', 'C5', 'A5', 'A6'].forEach((c) => state.blockers.add(coordToIdx(c)));
         clearPieces();
       } else if (p === 'unsolvCorners') {
-        ['A1', 'A2', 'B1', 'F6', 'F5', 'E6', 'D3'].forEach((c) => state.blockers.add(coordToIdx(c)));
+        ['A2', 'B1', 'F5', 'E6', 'C3', 'D3', 'D4'].forEach((c) => state.blockers.add(coordToIdx(c)));
         clearPieces();
         showToast('Loaded unsolvable 2 isolated corners (A1 & F6)');
       } else if (p === 'unsolvParity') {
