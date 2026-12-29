@@ -811,7 +811,7 @@
       <h1>
         The Genius Square Simulator
         <span class="badge">EXACT-COVER</span>
-        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.4.0</span>
+        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.5.0</span>
       </h1>
       <div class="header-sub">
         7 dice partition &middot; <span id="rollFormula"></span> unique configurations vs C(36,7) = 8,347,680 unrestricted placements
@@ -819,7 +819,7 @@
     </div>
     <div class="header-actions">
       <button class="primary" id="btnRoll" title="Physically roll all 7 dice">Roll Dice</button>
-      <button id="btnHint" title="Outline where the selected piece can go">Hint</button>
+      <button id="btnHint" title="Turn the selected piece and outline where it can go">Hint</button>
       <button class="success" id="btnSolveTop" title="Place all the pieces">Solve</button>
       <button id="btnClearPieces" title="Return all placed pieces to tray">Clear Pieces</button>
       <a class="btn-link" href="about.html">About</a>
@@ -908,7 +908,7 @@
             <span class="mono muted" id="openCountLabel" style="font-size:11px;">29 open squares</span>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button class="sm" id="btnHintTray" title="Outline where the selected piece can go">Hint</button>
+            <button class="sm" id="btnHintTray" title="Turn the selected piece and outline where it can go">Hint</button>
             <button class="sm" id="btnRotate" title="Rotate selected piece 90° clockwise (R)">Rotate (R)</button>
             <button class="sm" id="btnFlip" title="Flip selected piece horizontally (F)">Flip (F)</button>
             <button class="sm" id="btnDeselect" title="Deselect piece (Esc)">Esc</button>
@@ -2325,7 +2325,8 @@
     renderAll();
   });
 
-  // Hint: outline where one piece goes in a solution that keeps the placed pieces
+  // Hint: outline where one piece goes in a solution that keeps the placed
+  // pieces, and turn the piece to match
   function showHint() {
     if (state.blockers.size !== 7) {
       showToast('Place exactly 7 blockers to get a hint');
@@ -2345,6 +2346,8 @@
     if (res.found) {
       state.selectedPiece = pick;
       state.hint = res.solution.find((p) => p.pieceIdx === pick);
+      const goal = shapeKey(normalizeShape(state.hint.cells.map(toRowCol)));
+      state.pieceOriIdx[pick] = PIECES[pick].orientations.findIndex((o) => shapeKey(o.cells) === goal);
       renderTray();
       renderBoardOverlay();
       setBoardMsg(`Hint: piece ${PIECES[pick].name} can go in the outlined squares.`);
