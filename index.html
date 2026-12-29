@@ -422,43 +422,43 @@
     z-index: 3;
   }
 
-  /* Placed polyomino tile fill */
-  .piece-fill {
+  /* Pieces are drawn over the squares, each as one solid tile. The layer reaches
+     half a gap past the squares on every side, so one square is exactly 1/6. */
+  .piece-layer {
     position: absolute;
-    inset: 2px;
-    border-radius: 5px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), inset 0 -2px 4px rgba(0,0,0,0.28);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 10px;
-    font-weight: 700;
-    color: rgba(255,255,255,0.92);
-    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+    top: 4px;
+    left: 4px;
+    width: calc(100% - 8px);
+    height: calc(100% - 8px);
     pointer-events: none;
     z-index: 2;
+    transition: opacity 0.12s;
   }
+  .piece-layer.faded { opacity: 0.25; }
+  .piece-layer.ghost { z-index: 4; }
+  .piece-layer .tile { filter: drop-shadow(0 2px 2px rgba(40, 18, 0, 0.55)); }
+  .ghost .tile { opacity: 0.72; }
+  .ghost-outline { fill: none; stroke-width: 5; }
+  .ghost-outline.valid { stroke: #047857; }
+  .ghost-outline.invalid { stroke: #dc2626; fill: rgba(220, 38, 38, 0.4); }
 
-  /* Hover preview overlay */
-  .preview-valid {
-    position: absolute;
-    inset: 1px;
-    border-radius: 5px;
-    background: rgba(52, 211, 153, 0.32);
-    border: 2px solid #34d399;
-    pointer-events: none;
-    z-index: 4;
+  .hint-area { fill-opacity: 0.4; stroke: #1c1917; stroke-width: 6; stroke-dasharray: 17 11; }
+  @media (prefers-reduced-motion: no-preference) {
+    .hint-area { animation: hint-pulse 1.1s ease-in-out infinite alternate; }
   }
-  .preview-invalid {
-    position: absolute;
-    inset: 1px;
-    border-radius: 5px;
-    background: rgba(248, 113, 113, 0.34);
-    border: 2px solid #f87171;
-    pointer-events: none;
-    z-index: 4;
+  @keyframes hint-pulse { to { fill-opacity: 0.75; } }
+  .board-msg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 8px 11px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border-bright);
   }
+  .board-msg[hidden] { display: none; }
 
   /* Combo bar */
   .combo-bar {
@@ -571,6 +571,13 @@
     opacity: 0.42;
     border-style: dashed;
   }
+  .piece-art {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .piece-art svg { display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
   .piece-name {
     font-family: var(--mono);
     font-size: 10px;
@@ -793,7 +800,7 @@
       <h1>
         The Genius Square Simulator
         <span class="badge">EXACT-COVER</span>
-        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.1.1</span>
+        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.2.0</span>
       </h1>
       <div class="header-sub">
         7 dice partition &middot; 6<sup>5</sup> &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
@@ -801,7 +808,8 @@
     </div>
     <div class="header-actions">
       <button class="primary" id="btnRoll" title="Physically roll all 7 dice">Roll Dice</button>
-      <button class="success" id="btnSolveTop" title="Solve current board">Solve</button>
+      <button id="btnHint" title="Outline where the selected piece can go">Hint</button>
+      <button class="success" id="btnSolveTop" title="Place all the pieces">Solve</button>
       <button id="btnClearPieces" title="Return all placed pieces to tray">Clear Pieces</button>
     </div>
   </header>
@@ -811,8 +819,11 @@
     <div class="card">
       <div class="board-toolbar">
         <div class="toggles">
-          <label class="toggle-pill on" id="lblDie">
-            <input type="checkbox" id="chkDie" checked /> Die Partition
+          <label class="toggle-pill" id="lblSolution">
+            <input type="checkbox" id="chkSolution" /> Solution Colors
+          </label>
+          <label class="toggle-pill" id="lblDie">
+            <input type="checkbox" id="chkDie" /> Die Partition
           </label>
           <label class="toggle-pill" id="lblParity">
             <input type="checkbox" id="chkParity" /> Parity Grid
@@ -835,6 +846,8 @@
           <div class="board" id="board"></div>
         </div>
       </div>
+
+      <div class="board-msg" id="boardMsg" role="status" hidden></div>
 
       <!-- COMBO INDEX BAR -->
       <div class="combo-bar">
@@ -877,6 +890,7 @@
             <span class="mono muted" id="openCountLabel" style="font-size:11px;">29 open squares</span>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="sm" id="btnHintTray" title="Outline where the selected piece can go">Hint</button>
             <button class="sm" id="btnRotate" title="Rotate selected piece 90° clockwise (R)">Rotate (R)</button>
             <button class="sm" id="btnFlip" title="Flip selected piece horizontally (F)">Flip (F)</button>
             <button class="sm" id="btnDeselect" title="Deselect piece (Esc)">Esc</button>
@@ -1034,6 +1048,17 @@
     </div>
   </div>
 </div>
+
+<!-- Light falling across every piece tile -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="tileSheen" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.34"/>
+      <stop offset="0.45" stop-color="#fff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.16"/>
+    </linearGradient>
+  </defs>
+</svg>
 
 <div class="toast" id="toast"></div>
 
@@ -1291,7 +1316,8 @@
     return false;
   }
 
-  function solveOne(blockerLo, blockerHi, recordNodeLimit = 0) {
+  // `fixed` holds placements that must stay where they are
+  function solveOne(blockerLo, blockerHi, recordNodeLimit = 0, fixed = []) {
     const t0 = performance.now();
     let nodes = 0;
     const sol = new Array(9);
@@ -1319,7 +1345,14 @@
       return false;
     }
 
-    const found = dfs(blockerLo >>> 0, blockerHi & 0xF, 0, 0);
+    let lo = blockerLo >>> 0, hi = blockerHi & 0xF, used = 0;
+    fixed.forEach((p, i) => {
+      lo = (lo | p.lo) >>> 0;
+      hi |= p.hi;
+      used |= 1 << p.pieceIdx;
+      sol[i] = p;
+    });
+    const found = dfs(lo, hi, used, fixed.length);
     return {
       found,
       solution: found ? sol.slice() : null,
@@ -1421,13 +1454,17 @@
     // placed: Map pieceIdx -> { cells: number[], lo, hi, pieceIdx }
     placed: new Map(),
     mode: 'play', // 'play' | 'blockers'
-    showDie: true,
+    showDie: false,
     showParity: false,
     showCoords: true,
     hoverDie: -1,
     hoverCell: -1,
     selectedPiece: -1,
     pieceOriIdx: new Array(9).fill(0),
+    // Helps, shown only on request
+    showSolution: false,
+    solutionTint: null, // cell -> piece index while Solution Colors is on
+    hint: null,         // one placement, outlined but not placed
     // Solver stepper
     solutions: [],
     solCursor: 0,
@@ -1459,7 +1496,49 @@
     return { lo, hi };
   }
 
+  // Line under the board, with an optional button
+  const elBoardMsg = document.getElementById('boardMsg');
+  function setBoardMsg(text, actionLabel, action) {
+    elBoardMsg.textContent = text;
+    elBoardMsg.hidden = !text;
+    if (actionLabel) {
+      const btn = document.createElement('button');
+      btn.className = 'sm';
+      btn.textContent = actionLabel;
+      btn.addEventListener('click', action);
+      elBoardMsg.appendChild(btn);
+    }
+  }
+
+  function solveAround(fixed) {
+    const { lo, hi } = getBlockerMasks();
+    return solveOne(lo, hi, 0, fixed);
+  }
+
+  // Why there is no way to finish from here: the board itself, or the placed pieces
+  function deadEndText() {
+    if (state.placed.size > 0 && solveAround([]).found) {
+      return 'The pieces you\u2019ve placed can\u2019t lead to a solution. Take one back and try again.';
+    }
+    return 'This board has no solution.';
+  }
+
+  // Every new board starts with nothing about its solution on show
+  function resetHelps() {
+    state.showSolution = false;
+    document.getElementById('chkSolution').checked = false;
+    document.getElementById('lblSolution').classList.remove('on');
+    document.getElementById('solverTime').textContent = 'Ready';
+    document.getElementById('mSolCount').textContent = '\u2014';
+    document.getElementById('mNodes').textContent = '\u2014';
+    const st = document.getElementById('solverStatus');
+    st.className = 'diag-status';
+    st.textContent = SOLVER_INTRO;
+  }
+  const SOLVER_INTRO = document.getElementById('solverStatus').textContent;
+
   function clearPieces() {
+    resetHelps();
     state.placed.clear();
     state.solutions = [];
     state.solCursor = 0;
@@ -1489,6 +1568,7 @@
   }
 
   function applySolution(sol) {
+    state.selectedPiece = -1;
     state.placed.clear();
     for (const p of sol) {
       state.placed.set(p.pieceIdx, p);
@@ -1533,6 +1613,18 @@
     elBoard.appendChild(cell);
     cellEls.push(cell);
   }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function addPieceLayer(extraClass) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', `piece-layer${extraClass}`);
+    svg.setAttribute('viewBox', '0 0 600 600');
+    svg.setAttribute('aria-hidden', 'true');
+    elBoard.appendChild(svg);
+    return svg;
+  }
+  const elPieceLayer = addPieceLayer('');
+  const elGhostLayer = addPieceLayer(' ghost');
 
   // Populate Die Partition Table
   const tbody = document.getElementById('dieTableBody');
@@ -1615,6 +1707,7 @@
       }
       if (state.blockers.has(i)) state.blockers.delete(i);
       else state.blockers.add(i);
+      resetHelps();
       state.solutions = [];
       document.getElementById('stepperRow').style.display = 'none';
       renderAll();
@@ -1685,12 +1778,67 @@
     const k = e.key.toLowerCase();
     if (k === 'r') { rotateSelected(); }
     else if (k === 'f') { flipSelected(); }
-    else if (k === 'escape') { state.selectedPiece = -1; renderTray(); renderBoardOverlay(); }
+    else if (k === 'escape') { state.selectedPiece = -1; state.hint = null; renderTray(); renderBoardOverlay(); }
   });
 
   // =========================================================================
   // 6. RENDERING
   // =========================================================================
+  // Outline of a set of [row, col] squares as one rounded SVG path, with 100
+  // units to a square. The outline sits `inset` units inside the outer edge.
+  function outlinePath(cells, inset, radius) {
+    const has = new Set(cells.map(([r, c]) => `${r},${c}`));
+    const next = new Map(); // edge start -> edge end, clockwise around the shape
+    const edge = (x1, y1, x2, y2) => next.set(`${x1},${y1}`, [x2, y2]);
+    for (const [r, c] of cells) {
+      if (!has.has(`${r - 1},${c}`)) edge(c, r, c + 1, r);
+      if (!has.has(`${r},${c + 1}`)) edge(c + 1, r, c + 1, r + 1);
+      if (!has.has(`${r + 1},${c}`)) edge(c + 1, r + 1, c, r + 1);
+      if (!has.has(`${r},${c - 1}`)) edge(c, r + 1, c, r);
+    }
+    let path = '';
+    while (next.size) {
+      const loop = [];
+      let key = next.keys().next().value;
+      while (next.has(key)) {
+        loop.push(key.split(',').map(Number));
+        const to = next.get(key);
+        next.delete(key);
+        key = to.join(',');
+      }
+      const n = loop.length;
+      let part = '';
+      for (let i = 0; i < n; i++) {
+        const [px, py] = loop[(i + n - 1) % n], [x, y] = loop[i], [qx, qy] = loop[(i + 1) % n];
+        const ax = x - px, ay = y - py, bx = qx - x, by = qy - y; // unit steps in and out
+        if (ax === bx && ay === by) continue; // straight on, no corner here
+        const cx = x * 100 + inset * (-ay - by);
+        const cy = y * 100 + inset * (ax + bx);
+        part += `${part ? 'L' : 'M'}${cx - ax * radius} ${cy - ay * radius}`;
+        part += `Q${cx} ${cy} ${cx + bx * radius} ${cy + by * radius}`;
+      }
+      path += part + 'Z';
+    }
+    return path;
+  }
+
+  // One solid tile: a darker side below, the colored face, and a light rim
+  function tileMarkup(cells, piece) {
+    const body = outlinePath(cells, 5, 17);
+    const rim = outlinePath(cells, 10, 13);
+    return `
+      <g class="tile" data-piece="${piece.name}">
+        <path d="${body}" transform="translate(0 4)" fill="${piece.color}"/>
+        <path d="${body}" transform="translate(0 4)" fill="#000" fill-opacity="0.42"/>
+        <g transform="translate(0 -4)">
+          <path d="${body}" fill="${piece.color}"/>
+          <path d="${body}" fill="url(#tileSheen)"/>
+          <path d="${rim}" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="3"/>
+        </g>
+      </g>`;
+  }
+  const toRowCol = (i) => [Math.floor(i / 6), i % 6];
+
   // Shape of the seven blockers on the board: 'die' or 'peg' (round)
   const BLOCKER_SHAPE = 'die';
   let drawnBlockers = new Set();
@@ -1708,6 +1856,10 @@
     el.style.setProperty('--drop-delay', `${CELL_TO_DIE[i] * 45}ms`);
     return el;
   }
+
+  // Isolated squares give a placement away, so they are only pointed out while
+  // one of the analysis overlays is on
+  const showsAnalysis = () => state.showDie || state.showParity;
 
   function renderBoard() {
     const { lo, hi } = getBlockerMasks();
@@ -1729,6 +1881,7 @@
       el.style.setProperty('--tint', 'transparent');
       el.style.borderColor = '';
       const blocked = state.blockers.has(i);
+      const bare = !blocked && cellPieceMap[i] < 0; // labels only on empty squares
 
       let cls = 'cell';
       if (state.showParity) cls += isWhite(i) ? ' parity-light' : ' parity-dark';
@@ -1736,7 +1889,7 @@
         if (di === state.hoverDie) cls += ' die-hover';
         else cls += ' dimmed';
       }
-      if (state.blockers.size === 7 && cellPieceMap[i] < 0) {
+      if (showsAnalysis() && state.blockers.size === 7 && cellPieceMap[i] < 0) {
         if (p1Set.has(i)) cls += ' pocket-1';
         else if (p2Set.has(i)) cls += ' pocket-2';
       }
@@ -1747,8 +1900,11 @@
       } else if (state.showDie && state.showParity) {
         el.style.borderColor = die.color;
       }
+      if (state.solutionTint && bare) {
+        el.style.setProperty('--tint', `${PIECES[state.solutionTint[i]].color}a6`);
+      }
 
-      if (state.showDie && !blocked) {
+      if (state.showDie && bare) {
         const badge = document.createElement('span');
         badge.className = 'cell-die-badge';
         badge.style.color = die.color;
@@ -1756,14 +1912,14 @@
         el.appendChild(badge);
       }
 
-      if (state.showParity) {
+      if (state.showParity && cellPieceMap[i] < 0) {
         const pTag = document.createElement('span');
         pTag.className = 'cell-parity-tag';
         pTag.textContent = isWhite(i) ? 'W' : 'B';
         el.appendChild(pTag);
       }
 
-      if (state.showCoords && !blocked) {
+      if (state.showCoords && bare) {
         const cTag = document.createElement('span');
         cTag.className = 'cell-coord';
         cTag.textContent = idxToCoord(i);
@@ -1772,31 +1928,29 @@
 
       if (blocked) {
         el.appendChild(makeBlocker(i, !drawnBlockers.has(i)));
-      } else if (cellPieceMap[i] >= 0) {
-        const piece = PIECES[cellPieceMap[i]];
-        const fill = document.createElement('div');
-        fill.className = 'piece-fill';
-        fill.style.background = piece.color;
-        fill.textContent = piece.name;
-        el.appendChild(fill);
       }
     }
+    elPieceLayer.innerHTML = Array.from(state.placed.values())
+      .map((pl) => tileMarkup(pl.cells.map(toRowCol), PIECES[pl.pieceIdx]))
+      .join('');
+    elPieceLayer.classList.toggle('faded', state.hoverDie >= 0);
     drawnBlockers = new Set(state.blockers);
     renderBoardOverlay();
   }
 
   function renderBoardOverlay() {
-    for (let i = 0; i < 36; i++) {
-      const old = cellEls[i].querySelector('.preview-valid, .preview-invalid');
-      if (old) old.remove();
+    let markup = '';
+    if (state.hint) {
+      const d = outlinePath(state.hint.cells.map(toRowCol), 7, 17);
+      markup += `<path class="hint-area" d="${d}" fill="${PIECES[state.hint.pieceIdx].color}"/>`;
     }
     const prev = getPreviewPlacement(state.hoverCell);
-    if (!prev) return;
-    for (const ci of prev.cells) {
-      const ov = document.createElement('div');
-      ov.className = prev.valid ? 'preview-valid' : 'preview-invalid';
-      cellEls[ci].appendChild(ov);
+    if (prev) {
+      const cells = prev.cells.map(toRowCol);
+      markup += tileMarkup(cells, PIECES[prev.pieceIdx])
+        + `<path class="ghost-outline ${prev.valid ? 'valid' : 'invalid'}" d="${outlinePath(cells, 4, 18)}"/>`;
     }
+    elGhostLayer.innerHTML = markup;
   }
 
   function renderDiceRow() {
@@ -1865,15 +2019,11 @@
       card.title = `${p.name} (${p.label})`;
 
       const ori = p.orientations[state.pieceOriIdx[p.idx] % p.orientations.length];
-      const cellSz = 12;
-      const w = ori.w * cellSz + 4;
-      const h = ori.h * cellSz + 4;
-      let rects = '';
-      for (const [r, c] of ori.cells) {
-        rects += `<rect x="${2 + c * cellSz}" y="${2 + r * cellSz}" width="${cellSz - 1.5}" height="${cellSz - 1.5}" rx="2" fill="${p.color}" stroke="rgba(255,255,255,0.28)" stroke-width="0.6"/>`;
-      }
+      const cellSz = 14;
       card.innerHTML = `
-        <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="max-width:56px;height:36px;">${rects}</svg>
+        <div class="piece-art">
+          <svg width="${ori.w * cellSz}" height="${ori.h * cellSz}" viewBox="0 0 ${ori.w * 100} ${ori.h * 100}">${tileMarkup(ori.cells, p)}</svg>
+        </div>
         <div class="piece-name">${p.name}</div>
       `;
       card.addEventListener('click', () => {
@@ -1924,11 +2074,14 @@
       pStatus.className = 'diag-status ok';
       pStatus.textContent = 'No isolated 1x1 or 2-cell pockets detected.';
     } else {
+      const p1Count = pockets1.length, p2Count = pockets2.length;
       const p1Txt = pockets1.map((c) => idxToCoord(c[0])).join(', ');
       const p2Txt = pockets2.map((c) => c.map(idxToCoord).join('-')).join(', ');
       const bad = pockets1.length >= 2 || pockets2.length >= 2 || (pockets1.length >= 1 && pockets2.length >= 1);
       pStatus.className = 'diag-status ' + (bad ? 'err' : 'warn');
-      pStatus.textContent = `Isolated pockets — 1x1: [${p1Txt || 'none'}] · 2-cell: [${p2Txt || 'none'}]`;
+      pStatus.textContent = showsAnalysis()
+        ? `Isolated pockets — 1x1: [${p1Txt || 'none'}] · 2-cell: [${p2Txt || 'none'}]`
+        : `Isolated pockets \u2014 1x1: ${p1Count} \u00b7 2-cell: ${p2Count}`;
     }
 
     const dieCounts = new Array(7).fill(0);
@@ -1952,7 +2105,26 @@
     }
   }
 
+  function updateSolutionTint() {
+    state.solutionTint = null;
+    if (!state.showSolution) return;
+    if (state.blockers.size !== 7) {
+      setBoardMsg('Put exactly 7 blockers on the board to see solution colors.');
+      return;
+    }
+    const res = solveAround(Array.from(state.placed.values()));
+    if (!res.found) {
+      setBoardMsg(deadEndText());
+      return;
+    }
+    state.solutionTint = new Array(36).fill(-1);
+    for (const p of res.solution) for (const ci of p.cells) state.solutionTint[ci] = p.pieceIdx;
+  }
+
   function renderAll() {
+    state.hint = null;
+    setBoardMsg('');
+    updateSolutionTint();
     renderBoard();
     renderDiceRow();
     renderTray();
@@ -1968,6 +2140,7 @@
   document.getElementById('btnFlip').addEventListener('click', flipSelected);
   document.getElementById('btnDeselect').addEventListener('click', () => {
     state.selectedPiece = -1;
+    state.hint = null;
     renderTray();
     renderBoardOverlay();
   });
@@ -1980,11 +2153,13 @@
     state.showDie = e.target.checked;
     document.getElementById('lblDie').classList.toggle('on', state.showDie);
     renderBoard();
+    renderDiagnostics();
   });
   document.getElementById('chkParity').addEventListener('change', (e) => {
     state.showParity = e.target.checked;
     document.getElementById('lblParity').classList.toggle('on', state.showParity);
     renderBoard();
+    renderDiagnostics();
   });
   document.getElementById('chkCoords').addEventListener('change', (e) => {
     state.showCoords = e.target.checked;
@@ -2030,14 +2205,56 @@
     });
   });
 
-  // Solver buttons
-  function runSolveOne() {
+  document.getElementById('chkSolution').addEventListener('change', (e) => {
+    state.showSolution = e.target.checked;
+    document.getElementById('lblSolution').classList.toggle('on', state.showSolution);
+    renderAll();
+  });
+
+  // Hint: outline where one piece goes in a solution that keeps the placed pieces
+  function showHint() {
+    if (state.blockers.size !== 7) {
+      showToast('Place exactly 7 blockers to get a hint');
+      return;
+    }
+    if (state.placed.size === 9) {
+      setBoardMsg('All nine pieces are placed.');
+      return;
+    }
+    let pick = state.selectedPiece;
+    if (pick < 0 || state.placed.has(pick)) {
+      // Nothing selected: hint for the last (biggest) piece still in the tray
+      pick = PIECES.map((p) => p.idx).filter((pi) => !state.placed.has(pi)).pop();
+    }
+    const res = solveAround(Array.from(state.placed.values()));
+    renderAll();
+    if (res.found) {
+      state.selectedPiece = pick;
+      state.hint = res.solution.find((p) => p.pieceIdx === pick);
+      renderTray();
+      renderBoardOverlay();
+      setBoardMsg(`Hint: piece ${PIECES[pick].name} can go in the outlined squares.`);
+    } else {
+      setBoardMsg(deadEndText());
+    }
+    elBoard.parentElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  document.getElementById('btnHint').addEventListener('click', showHint);
+  document.getElementById('btnHintTray').addEventListener('click', showHint);
+
+  // Solver buttons. Solve keeps the pieces already placed, and asks before moving any.
+  function runSolveOne(movePlaced) {
     if (state.blockers.size !== 7) {
       showToast('Place exactly 7 blockers to solve');
       return;
     }
     const { lo, hi } = getBlockerMasks();
-    const res = solveOne(lo, hi);
+    const fixed = movePlaced ? [] : Array.from(state.placed.values());
+    const res = solveOne(lo, hi, 0, fixed);
+    if (!res.found && fixed.length > 0 && solveAround([]).found) {
+      setBoardMsg('The pieces you\u2019ve placed can\u2019t lead to a solution.', 'Move my pieces and solve', () => runSolveOne(true));
+      return;
+    }
     document.getElementById('solverTime').textContent = `${res.ms.toFixed(2)} ms`;
     document.getElementById('mNodes').textContent = res.nodes.toLocaleString();
     const st = document.getElementById('solverStatus');
@@ -2053,12 +2270,13 @@
       document.getElementById('mSolCount').textContent = '0';
       st.className = 'diag-status err';
       st.textContent = `UNSOLVABLE (${classifyFailure(lo, hi)}) — searched ${res.nodes.toLocaleString()} nodes.`;
+      setBoardMsg('This board has no solution.');
       document.getElementById('stepperRow').style.display = 'none';
     }
   }
 
-  document.getElementById('btnSolve').addEventListener('click', runSolveOne);
-  document.getElementById('btnSolveTop').addEventListener('click', runSolveOne);
+  document.getElementById('btnSolve').addEventListener('click', () => runSolveOne(false));
+  document.getElementById('btnSolveTop').addEventListener('click', () => runSolveOne(false));
 
   document.getElementById('btnCount').addEventListener('click', () => {
     if (state.blockers.size !== 7) {
@@ -2074,12 +2292,11 @@
     const st = document.getElementById('solverStatus');
     if (res.count > 0) {
       st.className = 'diag-status ok';
-      st.textContent = `Found ${res.capped ? cap + '+' : res.count} solutions in ${res.ms.toFixed(1)} ms.`;
+      st.textContent = `Found ${res.capped ? cap + '+' : res.count} solutions in ${res.ms.toFixed(1)} ms. Step through to place them on the board.`;
       state.solutions = res.samples;
-      state.solCursor = 0;
+      state.solCursor = -1; // nothing shown until they step
       document.getElementById('stepperRow').style.display = 'flex';
-      document.getElementById('stepperLabel').textContent = `1 / ${res.samples.length}`;
-      applySolution(res.samples[0]);
+      document.getElementById('stepperLabel').textContent = `\u2013 / ${res.samples.length}`;
     } else {
       st.className = 'diag-status err';
       st.textContent = `UNSOLVABLE (${classifyFailure(lo, hi)})`;
@@ -2089,7 +2306,7 @@
 
   document.getElementById('btnPrevSol').addEventListener('click', () => {
     if (state.solutions.length === 0) return;
-    state.solCursor = (state.solCursor - 1 + state.solutions.length) % state.solutions.length;
+    state.solCursor = (Math.max(state.solCursor, 0) - 1 + state.solutions.length) % state.solutions.length;
     document.getElementById('stepperLabel').textContent = `${state.solCursor + 1} / ${state.solutions.length}`;
     applySolution(state.solutions[state.solCursor]);
   });
