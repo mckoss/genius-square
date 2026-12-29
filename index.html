@@ -248,35 +248,48 @@
   }
   .board-frame {
     display: grid;
-    grid-template-columns: 26px 1fr;
-    grid-template-rows: 22px 1fr;
+    grid-template-columns: 20px 1fr;
+    grid-template-rows: 20px 1fr;
     gap: 4px;
     width: 100%;
-    max-width: 470px;
+    max-width: 510px;
+    padding: 8px 16px 16px 10px;
+    border-radius: 16px;
+    border: 1px solid #3b2110;
+    /* wooden tray */
+    background:
+      repeating-linear-gradient(91deg, rgba(30, 12, 0, 0.10) 0 2px, transparent 2px 9px, rgba(255, 220, 170, 0.05) 9px 12px, transparent 12px 23px),
+      linear-gradient(160deg, #a06a3a 0%, #855227 48%, #6a3e1b 100%);
+    box-shadow:
+      0 14px 26px rgba(0, 0, 0, 0.5),
+      0 3px 0 #45270f,
+      inset 0 2px 1px rgba(255, 226, 184, 0.4),
+      inset 0 -2px 3px rgba(30, 12, 0, 0.45);
+  }
+  .col-labels, .row-labels {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: #fbe9cc;
+    text-shadow: 0 -1px 1px rgba(30, 12, 0, 0.8);
   }
   .col-labels {
     grid-column: 2;
     grid-row: 1;
-    display: grid;
     grid-template-columns: repeat(6, 1fr);
-    align-items: center;
-    text-align: center;
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
+    padding: 0 6px;
   }
   .row-labels {
     grid-column: 1;
     grid-row: 2;
-    display: grid;
     grid-template-rows: repeat(6, 1fr);
-    align-items: center;
-    justify-items: center;
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
+    padding: 6px 0;
+  }
+  @media (max-width: 480px) {
+    .board-frame { padding: 5px 9px 10px 5px; border-radius: 13px; }
   }
   .board {
     grid-column: 2;
@@ -285,40 +298,45 @@
     grid-template-columns: repeat(6, 1fr);
     grid-template-rows: repeat(6, 1fr);
     gap: 4px;
-    background: #080f1d;
-    border: 1px solid var(--border-bright);
-    border-radius: 10px;
+    background: linear-gradient(160deg, #70431f, #5c3516);
+    border-radius: 9px;
     padding: 6px;
     aspect-ratio: 1 / 1;
     position: relative;
     touch-action: manipulation;
+    box-shadow: inset 0 3px 7px rgba(20, 8, 0, 0.7), 0 1px 0 rgba(255, 226, 184, 0.25);
+    container-type: inline-size; /* dice scale with the board through cqi units */
   }
+  /* Each square is a shallow recess in the tray */
   .cell {
+    --well: #ead9b8;
+    --tint: transparent;
+    --recess: inset 0 3px 4px rgba(62, 32, 6, 0.5), inset 0 -1px 0 rgba(255, 250, 235, 0.6);
     position: relative;
     border-radius: 6px;
-    background: #131f36;
-    border: 1px solid #26354f;
+    background: linear-gradient(var(--tint), var(--tint)), var(--well);
+    border: 1px solid #4f2d12;
+    box-shadow: var(--recess);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     user-select: none;
     transition: opacity 0.12s, transform 0.08s, border-color 0.12s, background 0.12s;
-    overflow: hidden;
   }
-  .cell:hover { border-color: #64748b; }
-  .cell.parity-light { background: #1a2944; }
-  .cell.parity-dark { background: #0f192d; }
-  .cell.dimmed { opacity: 0.25; }
+  .cell:hover { border-color: #fbe9cc; }
+  .cell.parity-light { --well: #f3e7cd; }
+  .cell.parity-dark { --well: #b98d5c; }
+  .cell.dimmed { opacity: 0.3; }
   .cell.die-hover {
-    box-shadow: inset 0 0 0 2px var(--die-color, #38bdf8);
+    box-shadow: var(--recess), inset 0 0 0 3px var(--die-color, #38bdf8), inset 0 0 0 4px rgba(62, 32, 6, 0.6);
     z-index: 2;
   }
   .cell.pocket-1 {
-    box-shadow: inset 0 0 0 2px #f87171;
+    box-shadow: var(--recess), inset 0 0 0 3px #dc2626;
   }
   .cell.pocket-2 {
-    box-shadow: inset 0 0 0 2px #fb923c;
+    box-shadow: var(--recess), inset 0 0 0 3px #ea580c;
   }
   .cell-coord {
     position: absolute;
@@ -326,7 +344,8 @@
     right: 4px;
     font-family: var(--mono);
     font-size: 9px;
-    color: rgba(203, 213, 225, 0.55);
+    font-weight: 600;
+    color: rgba(62, 32, 6, 0.78);
     pointer-events: none;
   }
   .cell-die-badge {
@@ -347,12 +366,51 @@
     top: 2px;
     right: 3px;
     font-family: var(--mono);
-    font-size: 8px;
-    color: rgba(148, 163, 184, 0.6);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #3e2006;
     pointer-events: none;
   }
+  .cell-parity-tag:has(~ .blocker-die) { z-index: 4; }
 
-  /* Blocker peg */
+  /* Blockers: a die resting in its square, or a round peg (see BLOCKER_SHAPE) */
+  .blocker-die {
+    position: relative;
+    width: 76%;
+    height: 76%;
+    border-radius: 20%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--sans);
+    font-size: 6cqi;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: #1c1917;
+    background: linear-gradient(145deg, #ffffff 0%, #fbf7ec 45%, #e9e1cf 100%);
+    /* two solid layers make the front side of the cube, the last two its shadow */
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.95),
+      inset 0 -0.3cqi 0.5cqi rgba(120, 95, 55, 0.3),
+      0 0.6cqi 0 #d6ccb6,
+      0 1.3cqi 0 #ab9d80,
+      0 1.6cqi 0.5cqi rgba(40, 18, 0, 0.6),
+      0.5cqi 2.6cqi 2.4cqi rgba(40, 18, 0, 0.5);
+    transform: translateY(-0.7cqi) rotate(var(--tilt, 0deg));
+    pointer-events: none;
+    z-index: 3;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .blocker-die.dropping {
+      animation: die-drop 0.3s cubic-bezier(0.3, 0.7, 0.4, 1.15) backwards;
+      animation-delay: var(--drop-delay, 0s);
+    }
+  }
+  @keyframes die-drop {
+    from { opacity: 0; transform: translateY(-9cqi) rotate(calc(var(--tilt, 0deg) - 50deg)) scale(1.35); }
+  }
   .blocker-peg {
     width: 66%;
     height: 66%;
@@ -675,6 +733,22 @@
   }
   table.die-table tr:last-child td { border-bottom: none; }
 
+  /* Table and coverage map share the last card */
+  .partition-layout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .partition-table { flex: 1 1 290px; min-width: 0; overflow-x: auto; }
+  .coverage-map { flex: 1 1 210px; min-width: 0; max-width: 340px; margin: 0 auto; }
+  .coverage-map figcaption {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .coverage-map svg { display: block; width: 100%; height: auto; }
+
   .toast {
     position: fixed;
     bottom: 16px;
@@ -719,7 +793,7 @@
       <h1>
         The Genius Square Simulator
         <span class="badge">EXACT-COVER</span>
-        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.0.2</span>
+        <span class="mono dim" id="appVersion" style="font-size:11px;font-weight:400;letter-spacing:0;">v1.1.0</span>
       </h1>
       <div class="header-sub">
         7 dice partition &middot; 6<sup>5</sup> &times; 4 &times; 2 = 62,208 unique configurations vs C(36,7) = 8,347,680 unrestricted placements
@@ -934,18 +1008,24 @@
           <span class="card-title">Die Partition Table</span>
           <span class="mono dim" style="font-size:10px;">180&deg;-symmetric 7-die partition</span>
         </div>
-        <div style="overflow-x:auto;">
-          <table class="die-table">
-            <thead>
-              <tr>
-                <th>Die</th>
-                <th>Faces (Unique / 6)</th>
-                <th>W/B</th>
-                <th>Weight</th>
-              </tr>
-            </thead>
-            <tbody id="dieTableBody"></tbody>
-          </table>
+        <div class="partition-layout">
+          <div class="partition-table">
+            <table class="die-table">
+              <thead>
+                <tr>
+                  <th>Die</th>
+                  <th>Faces (Unique / 6)</th>
+                  <th>W/B</th>
+                  <th>Weight</th>
+                </tr>
+              </thead>
+              <tbody id="dieTableBody"></tbody>
+            </table>
+          </div>
+          <figure class="coverage-map">
+            <figcaption>Coverage map: the die that lands on each square</figcaption>
+            <svg id="coverageMap" role="img"></svg>
+          </figure>
         </div>
         <div class="dim" style="font-size:11px;line-height:1.4;">
           Note: Because D6 is <strong>4W / 0B</strong> and D7 is <strong>0W / 2B</strong>, every valid dice roll guarantees at least 1 White and 1 Black blocker, making 7 same-color blockers mathematically impossible. This app uses a 180&deg;-symmetric 7-die partition producing the exact 62,208 count.
@@ -1469,6 +1549,36 @@
     tbody.appendChild(tr);
   });
 
+  // Coverage map: which die owns each square, drawn from the same DICE data
+  function buildCoverageMap() {
+    const svg = document.getElementById('coverageMap');
+    const S = 40, L = 18; // square size, label gutter
+    const x = (i) => L + (i % 6) * S;
+    const y = (i) => L + Math.floor(i / 6) * S;
+    const label = (tx, ty, txt) => `<text x="${tx}" y="${ty}" font-size="11" font-weight="600" fill="#94a3b8">${txt}</text>`;
+    let squares = '', edges = '', labels = '';
+    COLS.forEach((c, i) => { labels += label(L + (i + 0.5) * S, L / 2, c); });
+    ROWS.forEach((r, i) => { labels += label(L / 2, L + (i + 0.5) * S, r); });
+    for (let i = 0; i < 36; i++) {
+      const d = DICE[CELL_TO_DIE[i]];
+      const n = d.counts[idxToCoord(i)];
+      squares += `<rect x="${x(i)}" y="${y(i)}" width="${S}" height="${S}" fill="${d.color}" stroke="#0b1222" stroke-opacity="0.25"/>`;
+      squares += `<text x="${x(i) + S / 2}" y="${y(i) + S / 2 - (n > 1 ? 5 : 0)}" font-size="14" font-weight="700" fill="#0b1222">${d.id}</text>`;
+      if (n > 1) squares += `<text x="${x(i) + S / 2}" y="${y(i) + S / 2 + 10}" font-size="10" font-weight="600" fill="#0b1222">&times;${n}</text>`;
+      // Heavy line wherever the neighboring square belongs to another die
+      if (i % 6 < 5 && CELL_TO_DIE[i + 1] !== CELL_TO_DIE[i]) edges += `M${x(i) + S} ${y(i)}v${S}`;
+      if (i < 30 && CELL_TO_DIE[i + 6] !== CELL_TO_DIE[i]) edges += `M${x(i)} ${y(i) + S}h${S}`;
+    }
+    const size = L + 6 * S + 2;
+    svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+    svg.setAttribute('aria-label', `Coverage map. ${DICE.map((d) => `${d.id}: ${d.unique.join(', ')}`).join('. ')}.`);
+    svg.innerHTML = `
+      <g font-family="ui-monospace, Menlo, Consolas, monospace" text-anchor="middle" dominant-baseline="central">${labels}${squares}</g>
+      <path d="${edges}M${L} ${L}h${6 * S}v${6 * S}h${-6 * S}z" fill="none" stroke="#0b1222" stroke-width="3" stroke-linecap="square"/>
+    `;
+  }
+  buildCoverageMap();
+
   // =========================================================================
   // 5. INTERACTION HANDLERS
   // =========================================================================
@@ -1581,6 +1691,24 @@
   // =========================================================================
   // 6. RENDERING
   // =========================================================================
+  // Shape of the seven blockers on the board: 'die' or 'peg' (round)
+  const BLOCKER_SHAPE = 'die';
+  let drawnBlockers = new Set();
+
+  function makeBlocker(i, isNew) {
+    const el = document.createElement('div');
+    if (BLOCKER_SHAPE === 'peg') {
+      el.className = 'blocker-peg';
+      return el;
+    }
+    el.className = 'blocker-die' + (isNew ? ' dropping' : '');
+    el.textContent = idxToCoord(i);
+    // Small fixed tilt per square, so the dice look set down by hand
+    el.style.setProperty('--tilt', `${((i * 7) % 11) - 5}deg`);
+    el.style.setProperty('--drop-delay', `${CELL_TO_DIE[i] * 45}ms`);
+    return el;
+  }
+
   function renderBoard() {
     const { lo, hi } = getBlockerMasks();
     const { pockets1, pockets2 } = findIsolatedPockets(lo, hi);
@@ -1598,8 +1726,9 @@
       const die = DICE[di];
       el.innerHTML = '';
       el.style.setProperty('--die-color', die.color);
-      el.style.background = '';
+      el.style.setProperty('--tint', 'transparent');
       el.style.borderColor = '';
+      const blocked = state.blockers.has(i);
 
       let cls = 'cell';
       if (state.showParity) cls += isWhite(i) ? ' parity-light' : ' parity-dark';
@@ -1614,13 +1743,12 @@
       el.className = cls;
 
       if (state.showDie && !state.showParity) {
-        el.style.background = `${die.color}14`;
-        el.style.borderColor = `${die.color}55`;
+        el.style.setProperty('--tint', `${die.color}4d`);
       } else if (state.showDie && state.showParity) {
-        el.style.borderColor = `${die.color}88`;
+        el.style.borderColor = die.color;
       }
 
-      if (state.showDie) {
+      if (state.showDie && !blocked) {
         const badge = document.createElement('span');
         badge.className = 'cell-die-badge';
         badge.style.color = die.color;
@@ -1635,17 +1763,15 @@
         el.appendChild(pTag);
       }
 
-      if (state.showCoords) {
+      if (state.showCoords && !blocked) {
         const cTag = document.createElement('span');
         cTag.className = 'cell-coord';
         cTag.textContent = idxToCoord(i);
         el.appendChild(cTag);
       }
 
-      if (state.blockers.has(i)) {
-        const peg = document.createElement('div');
-        peg.className = 'blocker-peg';
-        el.appendChild(peg);
+      if (blocked) {
+        el.appendChild(makeBlocker(i, !drawnBlockers.has(i)));
       } else if (cellPieceMap[i] >= 0) {
         const piece = PIECES[cellPieceMap[i]];
         const fill = document.createElement('div');
@@ -1655,6 +1781,7 @@
         el.appendChild(fill);
       }
     }
+    drawnBlockers = new Set(state.blockers);
     renderBoardOverlay();
   }
 
